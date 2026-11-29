@@ -1,6 +1,6 @@
 import { api } from './client';
 import { getApiMock } from './mock';
-import { ApiError } from './errors';
+import { ApiError, PROBLEM_TYPES } from './errors';
 import { appendFile, imageUploadErrorMessage, UPLOAD_TIMEOUT_MS, type UploadableFile } from './images';
 import { bitmaskToPermissions } from './roles';
 import {
@@ -137,8 +137,10 @@ export function mapServerFromBackend(raw: ServerBackendResponse): Server {
     categories,
     roles: [],
     members: [],
-    boostLevel: 0,
+    // Lo decide Payments (mejoras) y lo guarda Server-Roles: habilita banner, ícono animado e invitación propia
+    boostLevel: raw.boost_level ?? 0,
     boostCount: 0,
+    vanityUrl: raw.vanity_invite_code || undefined,
     createdAt: raw.created_at,
     isSuspended,
   };
@@ -210,6 +212,9 @@ export async function removeServerIcon(serverId: string): Promise<Server> {
 
 /** Mensaje para mostrar si no se pudo cambiar o quitar el ícono de un servidor. */
 export function serverIconErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.status === 400 && /GIF/i.test(err.detail ?? '')) {
+    return 'Los íconos animados (GIF) son un beneficio del nivel 1 de mejoras del servidor.';
+  }
   if (err instanceof ApiError && err.status === 403) {
     return 'Necesitás el permiso Gestionar servidor para cambiar el ícono.';
   }
@@ -294,6 +299,9 @@ export async function removeServerBanner(serverId: string): Promise<Server> {
 
 /** Mensaje para mostrar si no se pudo cambiar o quitar el banner. */
 export function serverBannerErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.type === PROBLEM_TYPES.BOOST_LEVEL_REQUIRED) {
+    return 'El banner es un beneficio del nivel 2 de mejoras del servidor.';
+  }
   if (err instanceof ApiError && err.status === 403) {
     return 'Necesitás el permiso Gestionar servidor para cambiar el banner.';
   }

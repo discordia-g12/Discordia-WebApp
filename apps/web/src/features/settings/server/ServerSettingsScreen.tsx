@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   BAN_REASON_MAX_LENGTH,
+  ANIMATED_IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_ACCEPT,
   MUTE_DURATIONS,
   PERMISSION_BITS,
@@ -20,6 +21,7 @@ import {
   useCreateChannelMutation,
   useDeleteCategoryMutation,
   useDeleteChannelMutation,
+  useServerBoostQuery,
 } from '@discordia/core';
 import type { MemberActions, OverrideState } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
@@ -34,6 +36,7 @@ import { showToast, useUIStore } from '../../../app/uiStore';
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart';
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics';
 import { AuditLogViewer } from './audit';
+import { BoostCells } from './BoostCells';
 import styles from './ServerSettingsScreen.module.css';
 
 type Section = 'overview' | 'roles' | 'members' | 'bans' | 'channels' | 'moderation' | 'notifications' | 'emojis' | 'boost';
@@ -146,6 +149,10 @@ function FileAction({
 // ==========================================
 
 function OverviewSection({ s }: { s: ServerSettingsState }) {
+  const boostInfo = useServerBoostQuery(s.serverState.id);
+  // Beneficios de las mejoras: ícono animado (nivel 1) y banner (nivel 2). El backend los vuelve a verificar
+  const animatedIcon = s.serverState.boostLevel >= 1;
+  const bannerUnlocked = s.serverState.boostLevel >= 2;
   const channels = s.categories.reduce((n, c) => n + c.channels.length, 0);
   return (
     <>
@@ -155,7 +162,7 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <ServerIcon server={{ name: s.serverName, iconUrl: s.serverIcon }} size="lg" label={s.serverName} />
           <FileAction
             label={s.iconBusy ? 'subiendo…' : 'cambiar ícono'}
-            accept={IMAGE_UPLOAD_ACCEPT}
+            accept={animatedIcon ? ANIMATED_IMAGE_UPLOAD_ACCEPT : IMAGE_UPLOAD_ACCEPT}
             onChange={s.handleIconUpload}
             disabled={s.iconBusy}
             describedBy="server-icon-message"
@@ -170,7 +177,8 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <Feedback tone="error">/ {s.iconError}</Feedback>
         ) : (
           <p id="server-icon-message" className={styles.meta}>
-            / JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro.
+            / {animatedIcon ? 'JPEG, PNG, WebP o GIF animado' : 'JPEG, PNG o WebP'}, hasta 5 MB. Se guarda al elegirlo y se
+            recorta al centro.{!animatedIcon && ' Con el nivel 1 de mejoras, el ícono puede ser animado.'}
           </p>
         )}
       </SettingsCell>
@@ -189,13 +197,15 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <div inert className={styles.stripPreview}>
             <ServerStrip server={{ name: s.serverName, iconUrl: s.serverIcon, banner: s.serverBanner }} />
           </div>
-          <FileAction
-            label={s.bannerBusy ? 'subiendo…' : 'cambiar banner'}
-            accept={IMAGE_UPLOAD_ACCEPT}
-            onChange={s.handleBannerUpload}
-            disabled={s.bannerBusy}
-            describedBy="server-banner-message"
-          />
+          {bannerUnlocked && (
+            <FileAction
+              label={s.bannerBusy ? 'subiendo…' : 'cambiar banner'}
+              accept={IMAGE_UPLOAD_ACCEPT}
+              onChange={s.handleBannerUpload}
+              disabled={s.bannerBusy}
+              describedBy="server-banner-message"
+            />
+          )}
           {s.serverBanner && (
             <ActionLink onPress={s.handleRemoveBanner} disabled={s.bannerBusy}>
               quitar banner
@@ -206,7 +216,10 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <Feedback tone="error">/ {s.bannerError}</Feedback>
         ) : (
           <p id="server-banner-message" className={styles.meta}>
-            / JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.
+            /{' '}
+            {bannerUnlocked
+              ? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.'
+              : 'El banner es un beneficio del nivel 2 de mejoras (sección Mejoras).'}
           </p>
         )}
       </SettingsCell>
@@ -258,7 +271,7 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           </div>
           <div>
             <dt>mejoras</dt>
-            <dd>{s.serverState.boostCount}</dd>
+            <dd>{boostInfo.data?.activeBoosts ?? '—'}</dd>
           </div>
         </dl>
       </SettingsCell>
@@ -1170,45 +1183,7 @@ function EmojisSection({ s }: { s: ServerSettingsState }) {
 // MEJORAS
 // ==========================================
 
-const BOOST_LEVELS = [
-  { level: 1, boosts: 2, perks: ['+50 emojis', 'audio de 128 kbps', 'fondo propio para las invitaciones'] },
-  { level: 2, boosts: 4, perks: ['+100 emojis', 'audio de 256 kbps', 'archivos de 50 MB para todos', 'transmisiones en 1080p a 60 FPS'] },
-  { level: 3, boosts: 7, perks: ['+150 emojis', 'audio de 384 kbps', 'archivos de 100 MB', 'dirección propia del servidor'] },
-];
 
 function BoostSection({ s }: { s: ServerSettingsState }) {
-  const { boostLevel, boostCount } = s.serverState;
-  return (
-    <>
-      <SettingsCell title="Nivel" soon>
-        <p className={styles.bigNumber}>
-          {boostLevel}
-          <span className={styles.bigUnit}> nivel · {boostCount} mejoras</span>
-        </p>
-        <div className={styles.meter} role="meter" aria-label="Mejoras para el nivel 3" aria-valuemin={0} aria-valuemax={7} aria-valuenow={boostCount}>
-          <span className={styles.meterFill} style={{ transform: `scaleX(${Math.min(1, boostCount / 7)})` }} />
-        </div>
-        <p className={styles.meta}>/ tenés {s.userPoints.toLocaleString('es-AR')} puntos; cada mejora cuesta 500.</p>
-        <span className={styles.links}>
-          <BlockButton onPress={s.handleBoostServer}>Mejorar (500 puntos)</BlockButton>
-          {s.userBoostedCount > 0 && <ActionLink onPress={s.handleRetractBoost}>retirar mejora</ActionLink>}
-        </span>
-      </SettingsCell>
-
-      <SettingsCell title="Ventajas" soon>
-        {BOOST_LEVELS.map((lvl) => (
-          <div key={lvl.level} className={boostLevel >= lvl.level ? undefined : styles.locked}>
-            <p className={styles.fieldLabel}>
-              Nivel {lvl.level} / {lvl.boosts} mejoras {boostLevel >= lvl.level && '· desbloqueado'}
-            </p>
-            <ul className={styles.perks}>
-              {lvl.perks.map((p) => (
-                <li key={p}>/ {p}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </SettingsCell>
-    </>
-  );
+  return <BoostCells serverId={s.serverState.id} />;
 }

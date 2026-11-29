@@ -8,7 +8,11 @@ import { ApiError } from './errors';
 export const IMAGE_UPLOAD_ACCEPT = 'image/jpeg,image/png,image/webp';
 export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
+/** Ícono de un servidor con nivel 1 de mejoras: además GIF (Server-Roles lo guarda como WebP animado). */
+export const ANIMATED_IMAGE_UPLOAD_ACCEPT = `${IMAGE_UPLOAD_ACCEPT},image/gif`;
+
 const ALLOWED_TYPES = new Set(IMAGE_UPLOAD_ACCEPT.split(','));
+const ANIMATED_ALLOWED_TYPES = new Set(ANIMATED_IMAGE_UPLOAD_ACCEPT.split(','));
 
 /** Las subidas tardan más que un pedido común, sobre todo desde el celular. */
 export const UPLOAD_TIMEOUT_MS = 30_000;
@@ -32,8 +36,14 @@ export function appendFile(form: FormData, field: string, file: UploadableFile, 
 }
 
 /** Mensaje para mostrar si el archivo no se puede subir, o null si está bien. */
-export function imageFileError(file: { type?: string; size: number }): string | null {
-  if (!file.type || !ALLOWED_TYPES.has(file.type)) return 'Formato no permitido: usá JPEG, PNG o WebP.';
+export function imageFileError(
+  file: { type?: string; size: number },
+  options: { allowAnimated?: boolean } = {}
+): string | null {
+  const allowed = options.allowAnimated ? ANIMATED_ALLOWED_TYPES : ALLOWED_TYPES;
+  if (!file.type || !allowed.has(file.type)) {
+    return options.allowAnimated ? 'Formato no permitido: usá JPEG, PNG, WebP o GIF.' : 'Formato no permitido: usá JPEG, PNG o WebP.';
+  }
   if (file.size > IMAGE_UPLOAD_MAX_BYTES) return 'La imagen pesa más de 5 MB.';
   return null;
 }

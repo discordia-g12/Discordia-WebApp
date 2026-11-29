@@ -794,6 +794,8 @@ export default function MobileShell() {
           label: 'Ajustes del servidor',
           onSelect: firstSettingsSection ? () => setServerSettings(firstSettingsSection) : undefined,
         },
+        // Cualquier miembro puede ver y dar mejoras (Payments)
+        { label: 'Mejoras del servidor', onSelect: () => setServerSettings('boost'), detail: `nivel ${server.boostLevel}` },
         { label: 'Miembros', onSelect: canOpenSettingsSection('members') ? () => setServerSettings('members') : undefined },
         { label: 'Roles', onSelect: canOpenSettingsSection('roles') ? () => setServerSettings('roles') : undefined },
         { label: 'Crear canal', onSelect: canManageChannels ? () => handleAddChannel(null) : undefined },
@@ -965,7 +967,11 @@ export default function MobileShell() {
       <Screen title={server?.name ?? 'Servidores'} tinted scroll={false} leading={server && <ServerIcon server={server} size="md" />}>
         {server ? (
           <>
-            <ServerMenu onInvite={canInvite ? () => setInviteModalOpen(true) : undefined} items={serverMenuItems} />
+            <ServerMenu
+              onInvite={canInvite ? () => setInviteModalOpen(true) : undefined}
+              items={serverMenuItems}
+              badge={server.boostLevel >= 3 ? 'servidor boosteado' : undefined}
+            />
             <ChannelList
               categories={server.categories}
               collapsed={collapsed}

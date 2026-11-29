@@ -1,0 +1,362 @@
+/**
+ * Payments: puntos y mejoras (boosts) de servidor. ADR-001 de Payments-Monetization-Service.
+ *
+ *   GET  /api/v1/points/packages            paquetes a la venta
+ *   POST /api/v1/points/purchases           comprar (con Idempotency-Key)
+ *   GET  /api/v1/points/wallet              saldo e historial
+ *   GET  /api/v1/boosts/servers/{id}        nivel, beneficios y progreso de un servidor
+ *   POST /api/v1/boosts/servers/{id}        boostear (con Idempotency-Key)
+ *   DELETE /api/v1/boosts/{boostId}         retirar un boost propio (sin reembolso)
+ *   GET  /api/v1/boosts/mine                mis boosts vigentes
+ */
+import { api } from './client';
+import { ApiError, NetworkError, TimeoutError } from './errors';
+
+// ── Tipos ──
+
+export interface PointPackage {
+  id: string;
+  points: number;
+  priceCents: number;
+  currency: string;
+}
+
+export type PurchaseStatus = 'pending' | 'completed' | 'failed' | 'refunded';
+
+export interface PointPurchase {
+  id: string;
+  status: PurchaseStatus;
+  packageId: string;
+  points: number;
+  priceCents: number;
+  currency: string;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export type MovementKind = 'purchase' | 'boost' | 'refund' | 'adjustment';
+
+export interface PointMovement {
+  id: string;
+  kind: MovementKind;
+  /** Positivo si suma, negativo si gasta. */
+  amount: number;
+  balanceAfter: number;
+  packageId: string | null;
+  priceCents: number | null;
+  currency: string | null;
+  serverBoostId: string | null;
+  createdAt: string;
+}
+
+export interface Wallet {
+  balance: number;
+  movements: PointMovement[];
+  /** Para la página siguiente; null si no hay más. */
+  nextCursor: string | null;
+}
+
+export interface Boost {
+  id: string;
+  serverId: string;
+  pointsSpent: number;
+  createdAt: string;
+  removedAt: string | null;
+}
+
+export interface BoostBenefit {
+  /** Estable: emoji_slots_20, animated_icon, server_banner, attachments_25mb, vanity_url, boosted_badge. */
+  id: string;
+  name: string;
+  description: string;
+  /** El nivel que lo desbloquea. */
+  level: number;
+}
+
+export interface BoostLevelInfo {
+  level: number;
+  requiredBoosts: number;
+  unlocked: boolean;
+  benefits: BoostBenefit[];
+}
+
+export interface ServerBoostInfo {
+  serverId: string;
+  activeBoosts: number;
+  level: number;
+  /** null en el nivel máximo. */
+  nextLevel: number | null;
+  boostsToNextLevel: number;
+  myActiveBoosts: number;
+  boostCostPoints: number;
+  unlockedBenefits: BoostBenefit[];
+  levels: BoostLevelInfo[];
+}
+
+export interface BoostResult {
+  boost: Boost;
+  server: { serverId: string; activeBoosts: number; level: number };
+  balance: number;
+}
+
+// ── Respuestas del backend (snake_case) ──
+
+interface PackageRaw {
+  id: string;
+  points: number;
+  price_cents: number;
+  currency: string;
+}
+
+interface PurchaseRaw {
+  id: string;
+  status: PurchaseStatus;
+  package_id: string;
+  points: number;
+  price_cents: number;
+  currency: string;
+  created_at: string;
+  completed_at: string | null;
+}
+
+interface MovementRaw {
+  id: string;
+  kind: MovementKind;
+  amount: number;
+  balance_after: number;
+  package_id: string | null;
+  price_cents: number | null;
+  currency: string | null;
+  server_boost_id: string | null;
+  created_at: string;
+}
+
+interface BoostRaw {
+  id: string;
+  server_id: string;
+  points_spent: number;
+  created_at: string;
+  removed_at: string | null;
+}
+
+interface BenefitRaw {
+  id: string;
+  name: string;
+  description: string;
+  level: number;
+}
+
+interface ServerBoostInfoRaw {
+  server_id: string;
+  active_boosts: number;
+  level: number;
+  next_level: number | null;
+  boosts_to_next_level: number;
+  my_active_boosts: number;
+  boost_cost_points: number;
+  unlocked_benefits: BenefitRaw[];
+  levels: { level: number; required_boosts: number; unlocked: boolean; benefits: BenefitRaw[] }[];
+}
+
+interface ServerStatusRaw {
+  server_id: string;
+  active_boosts: number;
+  level: number;
+}
+
+const mapPackage = (raw: PackageRaw): PointPackage => ({
+  id: raw.id,
+  points: raw.points,
+  priceCents: raw.price_cents,
+  currency: raw.currency,
+});
+
+const mapPurchase = (raw: PurchaseRaw): PointPurchase => ({
+  id: raw.id,
+  status: raw.status,
+  packageId: raw.package_id,
+  points: raw.points,
+  priceCents: raw.price_cents,
+  currency: raw.currency,
+  createdAt: raw.created_at,
+  completedAt: raw.completed_at,
+});
+
+const mapMovement = (raw: MovementRaw): PointMovement => ({
+  id: raw.id,
+  kind: raw.kind,
+  amount: raw.amount,
+  balanceAfter: raw.balance_after,
+  packageId: raw.package_id,
+  priceCents: raw.price_cents,
+  currency: raw.currency,
+  serverBoostId: raw.server_boost_id,
+  createdAt: raw.created_at,
+});
+
+const mapBoost = (raw: BoostRaw): Boost => ({
+  id: raw.id,
+  serverId: raw.server_id,
+  pointsSpent: raw.points_spent,
+  createdAt: raw.created_at,
+  removedAt: raw.removed_at,
+});
+
+const mapBenefit = (raw: BenefitRaw): BoostBenefit => ({ ...raw });
+
+const mapServerStatus = (raw: ServerStatusRaw) => ({
+  serverId: raw.server_id,
+  activeBoosts: raw.active_boosts,
+  level: raw.level,
+});
+
+// ── Puntos ──
+
+export async function getPointPackages(): Promise<PointPackage[]> {
+  const data = await api.get<{ packages: PackageRaw[] }>('/api/v1/points/packages');
+  return data.packages.map(mapPackage);
+}
+
+export async function purchasePoints(
+  input: { packageId: string; cardNumber: string },
+  idempotencyKey: string
+): Promise<{ purchase: PointPurchase; balance: number }> {
+  const data = await api.post<{ purchase: PurchaseRaw; balance: number }>(
+    '/api/v1/points/purchases',
+    { package_id: input.packageId, card_number: input.cardNumber },
+    { idempotencyKey }
+  );
+  return { purchase: mapPurchase(data.purchase), balance: data.balance };
+}
+
+export async function getWallet(params: { limit?: number; before?: string | null } = {}): Promise<Wallet> {
+  const data = await api.get<{ balance: number; movements: MovementRaw[]; next_cursor: string | null }>(
+    '/api/v1/points/wallet',
+    { query: { limit: params.limit, before: params.before ?? undefined } }
+  );
+  return { balance: data.balance, movements: data.movements.map(mapMovement), nextCursor: data.next_cursor };
+}
+
+// ── Mejoras (boosts) ──
+
+export async function getServerBoostInfo(serverId: string): Promise<ServerBoostInfo> {
+  const raw = await api.get<ServerBoostInfoRaw>(`/api/v1/boosts/servers/${serverId}`);
+  return {
+    serverId: raw.server_id,
+    activeBoosts: raw.active_boosts,
+    level: raw.level,
+    nextLevel: raw.next_level,
+    boostsToNextLevel: raw.boosts_to_next_level,
+    myActiveBoosts: raw.my_active_boosts,
+    boostCostPoints: raw.boost_cost_points,
+    unlockedBenefits: raw.unlocked_benefits.map(mapBenefit),
+    levels: raw.levels.map((lvl) => ({
+      level: lvl.level,
+      requiredBoosts: lvl.required_boosts,
+      unlocked: lvl.unlocked,
+      benefits: lvl.benefits.map(mapBenefit),
+    })),
+  };
+}
+
+export async function boostServer(serverId: string, idempotencyKey: string): Promise<BoostResult> {
+  const raw = await api.post<{ boost: BoostRaw; server: ServerStatusRaw; balance: number }>(
+    `/api/v1/boosts/servers/${serverId}`,
+    undefined,
+    { idempotencyKey }
+  );
+  return { boost: mapBoost(raw.boost), server: mapServerStatus(raw.server), balance: raw.balance };
+}
+
+export async function removeBoost(boostId: string): Promise<{ boost: Boost; server: BoostResult['server'] }> {
+  const raw = await api.delete<{ boost: BoostRaw; server: ServerStatusRaw }>(`/api/v1/boosts/${boostId}`);
+  return { boost: mapBoost(raw.boost), server: mapServerStatus(raw.server) };
+}
+
+export async function getMyBoosts(serverId?: string): Promise<Boost[]> {
+  const data = await api.get<{ boosts: BoostRaw[] }>('/api/v1/boosts/mine', { query: { server_id: serverId } });
+  return data.boosts.map(mapBoost);
+}
+
+// ── Idempotencia y textos ──
+
+/** Clave nueva para un intento de compra o de boost (UUID). */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * ¿El resultado del pedido quedó en duda? (se cortó la red, venció el tiempo o el servidor falló). Entonces el
+ * reintento tiene que usar la MISMA Idempotency-Key: si el primero se cobró, no se cobra dos veces.
+ */
+export function isOutcomeUnknown(err: unknown): boolean {
+  if (err instanceof NetworkError || err instanceof TimeoutError) return true;
+  return err instanceof ApiError && err.status >= 500;
+}
+
+/** "USD 4,99". */
+export function formatPrice(cents: number, currency: string): string {
+  return `${currency} ${(cents / 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** "1.500". */
+export function formatPoints(points: number): string {
+  return points.toLocaleString('es-AR');
+}
+
+const DECLINE_REASONS: Record<string, string> = {
+  card_declined: 'la tarjeta fue rechazada',
+  insufficient_funds: 'la tarjeta no tiene fondos suficientes',
+  not_charged: 'no se llegó a cobrar',
+};
+
+/** Mensaje para mostrar si una compra no se acreditó (CA 2 de Comprar puntos). */
+export function purchaseErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'payment_declined': {
+        const reason = DECLINE_REASONS[String(err.extensions.reason)] ?? 'el pago fue rechazado';
+        return `No se acreditaron puntos: ${reason}.`;
+      }
+      case 'payment_pending':
+        return 'No pudimos confirmar el pago. Si se cobró, los puntos se acreditan en unos minutos; si no, no se cobra nada.';
+      case 'purchase_refunded':
+        return 'No pudimos acreditar los puntos, así que devolvimos el pago. Probá de nuevo en un rato.';
+      case 'purchase_in_progress':
+        return 'Esa compra todavía se está procesando.';
+      case 'unknown_package':
+        return 'Ese paquete ya no está a la venta.';
+      case 'validation_error':
+        return 'Revisá el número de tarjeta.';
+    }
+  }
+  if (isOutcomeUnknown(err)) return 'No pudimos confirmar la compra. Probá de nuevo: no se cobra dos veces.';
+  return 'No se pudo hacer la compra. Probá de nuevo.';
+}
+
+/** Mensaje para mostrar si no se pudo boostear o retirar (CA 2: incluye el saldo faltante). */
+export function boostErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'insufficient_points': {
+        const missing = Number(err.extensions.missing);
+        return Number.isFinite(missing)
+          ? `Te faltan ${formatPoints(missing)} puntos para boostear. Comprá más en Ajustes → Factura.`
+          : 'No te alcanzan los puntos para boostear.';
+      }
+      case 'not_a_member':
+        return 'Solo los miembros pueden boostear el servidor.';
+      case 'server_not_found':
+        return 'El servidor ya no existe.';
+      case 'membership_unavailable':
+        return 'No pudimos verificar que seas miembro. Probá de nuevo en un rato.';
+      case 'boost_not_found':
+        return 'Ese boost ya no está.';
+      case 'boost_already_removed':
+        return 'Ese boost ya lo retiraste.';
+    }
+  }
+  if (isOutcomeUnknown(err)) return 'No pudimos confirmar el boost. Probá de nuevo: no se cobra dos veces.';
+  return 'No se pudo completar. Probá de nuevo.';
+}

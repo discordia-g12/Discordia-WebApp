@@ -25,6 +25,17 @@
   text-overflow: ellipsis;
 }
 
+/* Nivel 3 de mejoras: bloque invertido chico, como las etiquetas del rediseño */
+.boostedBadge {
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--font-meta-size);
+  line-height: var(--font-meta-line-height);
+  text-transform: uppercase;
+  color: var(--color-inverse-text);
+  background: var(--color-inverse-background);
+}
+
 /* Fila de arriba, de 48 px como la del encabezado del chat */
 .top {
   position: relative;

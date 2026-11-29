@@ -14,12 +14,14 @@ import { useAuth } from '../../../providers/AppProviders'
 import { makeStyles, useThemePreference, type ThemePreference } from '../../../theme'
 import { ActionLink, BlockButton, Choice, SquareAvatar, Text, UnderlineInput } from '../../../ui'
 import { Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, type SettingsSection } from '../SettingsScreen'
+import { PointsSection } from './PointsSection'
 
-type Section = 'account' | 'experience'
+type Section = 'account' | 'billing' | 'experience'
 
-// Voz y factura no se guardan todavía en el backend: en mobile se suman cuando lo hagan
+// Voz y Premium no se guardan todavía en el backend: en mobile se suman cuando lo hagan. Factura tiene los puntos
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'account', label: 'Cuenta' },
+  { id: 'billing', label: 'Factura' },
   { id: 'experience', label: 'Experiencia' },
 ]
 
@@ -375,6 +377,8 @@ export function UserSettingsScreen({ visible, onClose, onEditProfile, onLogout }
           </SettingsCell>
         </>
       )}
+
+      {section === 'billing' && <PointsSection />}
 
       {section === 'experience' && (
         <>

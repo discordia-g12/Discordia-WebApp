@@ -47,6 +47,17 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('mapServerFromBackend', () => {
+  it('trae el nivel de mejoras y la invitación propia (Payments, vía Server-Roles)', () => {
+    expect(mapServerFromBackend(backendServer({ boost_level: 3, vanity_invite_code: 'mi-server' }))).toMatchObject({
+      boostLevel: 3,
+      vanityUrl: 'mi-server',
+    });
+    const plain = mapServerFromBackend(backendServer());
+    expect(plain.boostLevel).toBe(0);
+    expect(plain.vanityUrl).toBeUndefined();
+  });
+
+
   it('trae la descripción, el ícono y el banner (el fondo de la franja del servidor)', () => {
     const server = mapServerFromBackend(
       backendServer({ description: 'Hola', icon_url: 'https://x/i.webp', banner_url: 'https://x/b.webp' })
