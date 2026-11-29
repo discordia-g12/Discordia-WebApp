@@ -71,7 +71,12 @@ export interface BoostBenefit {
   description: string;
   /** El nivel que lo desbloquea. */
   level: number;
+  /** Payments lo lista, pero todavía no se puede usar (no hay backend): los clientes lo muestran como próximamente. */
+  upcoming: boolean;
 }
+
+/** Beneficios que todavía no aplica ningún servicio: los emojis personalizados no tienen backend. */
+export const UPCOMING_BOOST_BENEFITS: ReadonlySet<string> = new Set(['emoji_slots_20']);
 
 export interface BoostLevelInfo {
   level: number;
@@ -202,7 +207,7 @@ const mapBoost = (raw: BoostRaw): Boost => ({
   removedAt: raw.removed_at,
 });
 
-const mapBenefit = (raw: BenefitRaw): BoostBenefit => ({ ...raw });
+const mapBenefit = (raw: BenefitRaw): BoostBenefit => ({ ...raw, upcoming: UPCOMING_BOOST_BENEFITS.has(raw.id) });
 
 const mapServerStatus = (raw: ServerStatusRaw) => ({
   serverId: raw.server_id,

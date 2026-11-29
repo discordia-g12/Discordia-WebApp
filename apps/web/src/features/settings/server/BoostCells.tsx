@@ -152,6 +152,7 @@ export function BoostCells({ serverId }: { serverId: string }) {
               {lvl.benefits.map((benefit) => (
                 <li key={benefit.id}>
                   / <strong>{benefit.name}</strong>: {benefit.description}
+                  {benefit.upcoming && <span className={styles.meta}> (próximamente)</span>}
                 </li>
               ))}
             </ul>

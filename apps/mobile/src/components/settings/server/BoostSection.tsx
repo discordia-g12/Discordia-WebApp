@@ -140,7 +140,7 @@ export function BoostSection({ serverId }: { serverId: string }) {
             </Text>
             {lvl.benefits.map(benefit => (
               <Text key={benefit.id} variant="bodySmall" tone={lvl.unlocked ? 'default' : 'muted'}>
-                {`/ ${benefit.name}: ${benefit.description}`}
+                {`/ ${benefit.name}: ${benefit.description}${benefit.upcoming ? ' (próximamente)' : ''}`}
               </Text>
             ))}
           </View>

@@ -7,6 +7,7 @@ import {
   isOutcomeUnknown,
   newIdempotencyKey,
   purchaseErrorMessage,
+  UPCOMING_BOOST_BENEFITS,
 } from '../payments';
 
 const problem = (status: number, body: Record<string, unknown>) =>
@@ -16,6 +17,15 @@ describe('payments: textos e idempotencia', () => {
   it('formatea precios y puntos en castellano', () => {
     expect(formatPrice(499, 'USD')).toBe('USD 4,99');
     expect(formatPoints(15000)).toBe('15.000');
+  });
+
+  it('los emojis (sin backend) son el único beneficio próximamente', () => {
+    expect([...UPCOMING_BOOST_BENEFITS]).toEqual(['emoji_slots_20']);
+  });
+
+  it('un 429 del gateway pide esperar, sin decir que se cobró', () => {
+    expect(boostErrorMessage(new ApiError({ status: 429 }))).toMatch(/Esperá un minuto/);
+    expect(purchaseErrorMessage(new ApiError({ status: 429 }))).toMatch(/Esperá un minuto/);
   });
 
   it('cada intento tiene una Idempotency-Key distinta', () => {
