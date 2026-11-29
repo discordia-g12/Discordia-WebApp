@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Image, View } from 'react-native'
 import {
+  canInServer,
   canSeeSettingsSection,
   memberActionsIn,
   SERVER_DESCRIPTION_MAX_LENGTH,
@@ -16,29 +17,32 @@ import {
 import { useData, useUI } from '../../../providers/AppProviders'
 import { makeStyles } from '../../../theme'
 import { ActionLink, BlockButton, ServerIcon, ServerStrip, Text, UnderlineInput } from '../../../ui'
-import { pickBannerImage, pickSquareImage, toUploadFile } from '../../../utils/images'
+import { pickBannerImage, pickServerIconImage, toUploadFile } from '../../../utils/images'
 import ConfirmModal from '../../shared/ConfirmModal'
 import type { Server } from '../../../types'
 import { SettingsCell, SettingsScreen, type SettingsSection } from '../SettingsScreen'
 import { RoleSaveBar, RolesSection } from './RolesSection'
 import { BansSection, MembersSection } from './MembersSection'
 import { AuditSection } from './AuditSection'
+import { BoostSection } from './BoostSection'
+import { VanityInviteCell } from './VanityInviteCell'
 import { remoteImage } from '../../../utils/remoteImage'
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart'
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics'
 
-export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'audit'
+export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'audit' | 'boost'
 type Section = ServerSettingsSection
 
 // Las secciones que tienen backend: canales se maneja desde la barra de canales, las notificaciones del
-// servidor desde su menú (NotificationLevelModal), y moderación, emojis y mejoras todavía no se guardan
-// (en la web, "próximamente")
+// servidor desde su menú (NotificationLevelModal), y moderación y emojis todavía no se guardan (en la web,
+// "próximamente"). Mejoras la ve cualquier miembro: todos pueden boostear
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen' },
   { id: 'roles', label: 'Roles' },
   { id: 'members', label: 'Miembros' },
   { id: 'bans', label: 'Baneos' },
   { id: 'audit', label: 'Auditoría' },
+  { id: 'boost', label: 'Mejoras' },
 ]
 
 /** Secciones en orden: "Ajustes del servidor" abre la primera que el usuario puede ver. */
@@ -150,6 +154,13 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
 
       {section === 'audit' && <AuditSection serverId={server.id} />}
 
+      {section === 'boost' && (
+        <>
+          <BoostSection serverId={server.id} />
+          <VanityInviteCell server={server} canManage={canInServer(server, currentUserId, 'MANAGE_SERVER')} index={2} />
+        </>
+      )}
+
       <ConfirmModal
         visible={!!pending}
         title={pending?.title ?? ''}
@@ -246,6 +257,8 @@ function IconCell({ server, index }: { server: Server; index: number }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const iconUrl = server.iconUrl || null
+  // Nivel 1 de mejoras: el ícono puede ser animado (GIF)
+  const animatedIcon = server.boostLevel >= 1
 
   const run = async (icon: Parameters<typeof setServerIcon>[1], done: string) => {
     setBusy(true)
@@ -261,7 +274,7 @@ function IconCell({ server, index }: { server: Server; index: number }) {
   }
 
   const pick = async () => {
-    const picked = await pickSquareImage('icono')
+    const picked = await pickServerIconImage('icono', { allowAnimated: animatedIcon })
     if (!picked) return
     if ('error' in picked) {
       setError(picked.error)
@@ -284,7 +297,11 @@ function IconCell({ server, index }: { server: Server; index: number }) {
         )}
       </View>
       <Text variant="meta" tone={error ? 'default' : 'muted'} bold={!!error}>
-        / {error ?? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo.'}
+        /{' '}
+        {error ??
+          (animatedIcon
+            ? 'JPEG, PNG, WebP o GIF animado (nivel 1 de mejoras), hasta 5 MB. Se guarda al elegirlo.'
+            : 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo.')}
       </Text>
     </SettingsCell>
   )
@@ -301,6 +318,7 @@ function BannerCell({ server, index }: { server: Server; index: number }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const banner = server.banner || null
+  const unlocked = server.boostLevel >= 2
 
   const run = async (file: Parameters<typeof setServerBanner>[1], done: string) => {
     setBusy(true)
@@ -339,9 +357,12 @@ function BannerCell({ server, index }: { server: Server; index: number }) {
       <View style={styles.iconRow}>
         {/* Cómo queda en la tira de servidores */}
         <ServerStrip server={server} />
-        <ActionLink onPress={pick} disabled={busy}>
-          {busy ? 'subiendo…' : 'cambiar banner'}
-        </ActionLink>
+        {/* El banner es beneficio del nivel 2 de mejoras (Server-Roles lo vuelve a verificar) */}
+        {unlocked && (
+          <ActionLink onPress={pick} disabled={busy}>
+            {busy ? 'subiendo…' : 'cambiar banner'}
+          </ActionLink>
+        )}
         {banner && (
           <ActionLink onPress={() => run(null, 'Banner quitado')} disabled={busy}>
             quitar banner
@@ -349,7 +370,11 @@ function BannerCell({ server, index }: { server: Server; index: number }) {
         )}
       </View>
       <Text variant="meta" tone={error ? 'default' : 'muted'} bold={!!error}>
-        / {error ?? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.'}
+        /{' '}
+        {error ??
+          (unlocked
+            ? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.'
+            : 'El banner es un beneficio del nivel 2 de mejoras (sección Mejoras).')}
       </Text>
     </SettingsCell>
   )

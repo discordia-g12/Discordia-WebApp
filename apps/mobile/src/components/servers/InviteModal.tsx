@@ -76,11 +76,32 @@ export default function InviteModal({ visible, server, onClose }: InviteModalPro
     showToast('Código copiado', 'success')
   }
 
+  const copyVanity = async () => {
+    if (!server?.vanityInviteCode) return
+    await Clipboard.setStringAsync(server.vanityInviteCode)
+    showToast('Código copiado', 'success')
+  }
+
   if (!server) return null
 
   return (
     <Modal visible={visible} title="Invitar" description={`Compartí el código para que entren a ${server.name}.`} onClose={onClose}>
       <ModalForm>
+        {/* Nivel 3 de mejoras: el código propio del servidor, que no vence */}
+        {server.vanityInviteCode && (
+          <View style={styles.field}>
+            <Text variant="label">Invitación personalizada /</Text>
+            <View style={styles.links}>
+              <Text variant="bodySmall" bold selectable>
+                {server.vanityInviteCode}
+              </Text>
+              <ActionLink onPress={() => void copyVanity()}>copiar</ActionLink>
+            </View>
+            <Text variant="meta" tone="muted">
+              / No vence ni tiene límite de usos.
+            </Text>
+          </View>
+        )}
         <View style={styles.code}>
           {link.status === 'loading' ? (
             <Skeleton lines={1} label="Generando la invitación" />

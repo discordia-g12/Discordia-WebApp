@@ -84,10 +84,7 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     { id: 'e3', name: 'pepe_hype', url: '' },
   ]);
 
-  // Boost Tab States
-  const [userPoints, setUserPoints] = useState<number>(user.points ?? 840);
-  const [userBoostedCount, setUserBoostedCount] = useState<number>(1);
-  const [boostFeedback, setBoostFeedback] = useState<string | null>(null);
+  // Mejoras: nivel, boostear y retirar son reales (BoostCells, Payments)
 
   // Ícono: se guarda apenas se elige (PUT /servers/{id}/icon) y se muestra el que devuelve la API
   const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -96,7 +93,8 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     e.target.value = '';
     if (!file || iconBusy) return;
 
-    const error = imageFileError(file);
+    // Con nivel 1 de mejoras el ícono puede ser animado (GIF)
+    const error = imageFileError(file, { allowAnimated: serverState.boostLevel >= 1 });
     if (error) {
       setIconError(error);
       return;
@@ -268,55 +266,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     }
   };
 
-  // Boost Server
-  const handleBoostServer = () => {
-    const BOOST_COST = 500;
-    if (userPoints < BOOST_COST) {
-      setBoostFeedback('No te alcanzan los puntos: comprá más en Ajustes → Factura.');
-      return;
-    }
-
-    setUserPoints((prev) => prev - BOOST_COST);
-    setUserBoostedCount((prev) => prev + 1);
-
-    const newBoostCount = serverState.boostCount + 1;
-    let newLevel = 0;
-    if (newBoostCount >= 7) newLevel = 3;
-    else if (newBoostCount >= 4) newLevel = 2;
-    else if (newBoostCount >= 2) newLevel = 1;
-
-    setServerState((prev) => ({
-      ...prev,
-      boostCount: newBoostCount,
-      boostLevel: newLevel,
-    }));
-
-    setBoostFeedback('Mejoraste el servidor. ¡Gracias!');
-    setTimeout(() => setBoostFeedback(null), 4000);
-  };
-
-  // Retract Boost
-  const handleRetractBoost = () => {
-    if (userBoostedCount <= 0 || serverState.boostCount <= 0) return;
-    setUserBoostedCount((prev) => prev - 1);
-    setUserPoints((prev) => prev + 500);
-
-    const newBoostCount = Math.max(0, serverState.boostCount - 1);
-    let newLevel = 0;
-    if (newBoostCount >= 7) newLevel = 3;
-    else if (newBoostCount >= 4) newLevel = 2;
-    else if (newBoostCount >= 2) newLevel = 1;
-
-    setServerState((prev) => ({
-      ...prev,
-      boostCount: newBoostCount,
-      boostLevel: newLevel,
-    }));
-
-    setBoostFeedback('Retiraste la mejora: te devolvimos 500 puntos.');
-    setTimeout(() => setBoostFeedback(null), 4000);
-  };
-
   return {
     ...rolesAdmin,
 
@@ -365,12 +314,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setBlockedWords,
     customEmojis,
     setCustomEmojis,
-    userPoints,
-    setUserPoints,
-    userBoostedCount,
-    setUserBoostedCount,
-    boostFeedback,
-    setBoostFeedback,
     handleIconUpload,
     handleRemoveIcon,
     iconBusy,
@@ -386,8 +329,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     handleCreateChannel,
     handleDeleteChannel,
     handleEmojiUpload,
-    handleBoostServer,
-    handleRetractBoost,
   };
 }
 

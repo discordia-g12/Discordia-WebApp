@@ -10,7 +10,8 @@ const server = {
   id: 's1',
   name: 'torton',
   ownerId: 'me',
-  boostLevel: 0,
+  // Nivel 2 de mejoras: el banner es beneficio de ese nivel (sin él, ver "sin nivel 2 de mejoras")
+  boostLevel: 2,
   boostCount: 0,
   members: [],
   roles: [],
@@ -296,13 +297,24 @@ describe('ServerSettingsScreen (rediseño)', () => {
     });
 
     it('un formato no permitido no se manda', () => {
-      renderSettings();
+      // Sin mejoras: el GIF (ícono animado) es un beneficio del nivel 1
+      renderSettings({ server: { ...server, boostLevel: 0 } });
       const cell = within(screen.getByRole('region', { name: 'Ícono' }));
 
       fireEvent.change(cell.getByLabelText('_cambiar ícono'), { target: { files: [new File(['GIF89a'], 'a.gif', { type: 'image/gif' })] } });
 
       expect(cell.getByRole('alert').textContent).toBe('/ Formato no permitido: usá JPEG, PNG o WebP.');
       expect(iconCalls()).toHaveLength(0);
+    });
+
+    it('con nivel 1 de mejoras, un GIF sí se manda', async () => {
+      renderSettings({ server: { ...server, boostLevel: 1 } });
+      const cell = within(screen.getByRole('region', { name: 'Ícono' }));
+
+      fireEvent.change(cell.getByLabelText('_cambiar ícono'), { target: { files: [new File(['GIF89a'], 'a.gif', { type: 'image/gif' })] } });
+
+      expect(cell.queryByRole('alert')).toBeNull();
+      await waitFor(() => expect(iconCalls()).toHaveLength(1));
     });
   });
 
@@ -381,13 +393,88 @@ describe('ServerSettingsScreen (rediseño)', () => {
     expect(String(kick[0])).toBe('http://localhost:8000/api/v1/servers/s1/members/u2?reason=spam');
   });
 
-  it('MEJORAS no tiene backend: deshabilitada con "próximamente"', () => {
-    renderSettings();
-    fireEvent.click(screen.getByRole('button', { name: 'Mejoras' }));
+  describe('MEJORAS (Payments)', () => {
+    const info = (level: number, activeBoosts: number, myActiveBoosts = 0) => ({
+      server_id: 's1',
+      active_boosts: activeBoosts,
+      level,
+      next_level: level < 3 ? level + 1 : null,
+      boosts_to_next_level: level < 3 ? [5, 15, 30][level] - activeBoosts : 0,
+      my_active_boosts: myActiveBoosts,
+      boost_cost_points: 500,
+      unlocked_benefits: [],
+      levels: [
+        { level: 1, required_boosts: 5, unlocked: level >= 1, benefits: [{ id: 'animated_icon', name: 'Ícono animado', description: 'El ícono puede ser animado.', level: 1 }] },
+        { level: 2, required_boosts: 15, unlocked: level >= 2, benefits: [{ id: 'server_banner', name: 'Banner del servidor', description: 'Un banner.', level: 2 }] },
+        { level: 3, required_boosts: 30, unlocked: level >= 3, benefits: [{ id: 'vanity_url', name: 'Invitación personalizada', description: 'Una URL propia.', level: 3 }] },
+      ],
+    });
+    let boostResponse: () => Response;
 
-    const level = screen.getByRole('region', { name: 'Nivel' });
-    expect(within(level).getByText('próximamente')).toBeTruthy();
-    expect(within(level).getByRole('button', { name: 'Mejorar (500 puntos) /' }).matches(':disabled')).toBe(true);
+    beforeEach(() => {
+      boostResponse = () =>
+        json(
+          {
+            boost: { id: 'b1', server_id: 's1', points_spent: 500, created_at: '2026-11-29T12:00:00Z', removed_at: null },
+            server: { server_id: 's1', active_boosts: 5, level: 1 },
+            balance: 0,
+          },
+          201
+        );
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/boosts/servers/s1') && init?.method === 'POST') return boostResponse();
+        if (url.includes('/boosts/servers/s1')) return json(info(0, 4));
+        if (url.includes('/points/wallet')) return json({ balance: 500, movements: [], next_cursor: null });
+        return json([]);
+      });
+    });
+
+    it('muestra el nivel, cuánto falta y los beneficios de cada nivel', async () => {
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Mejoras' }));
+
+      const level = within(screen.getByRole('region', { name: 'Nivel' }));
+      expect(await level.findByText(/faltan 1 mejora para el nivel 1/)).toBeTruthy();
+      const perks = within(screen.getByRole('region', { name: 'Ventajas' }));
+      expect(perks.getByText('Ícono animado')).toBeTruthy();
+      expect(perks.getByText('Invitación personalizada')).toBeTruthy();
+      expect(within(screen.getByRole('region', { name: 'Nivel' })).queryByText('próximamente')).toBeNull();
+    });
+
+    it('boostear manda Idempotency-Key y avisa si el servidor subió de nivel', async () => {
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Mejoras' }));
+      const level = within(screen.getByRole('region', { name: 'Nivel' }));
+
+      fireEvent.click(await level.findByRole('button', { name: 'Mejorar (500 puntos) /' }));
+
+      expect(await level.findByText(/subió al nivel 1/)).toBeTruthy();
+      const [, init] = fetchMock.mock.calls.find(([u, req]) => String(u).includes('/boosts/servers/s1') && req?.method === 'POST')!;
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
+    });
+
+    it('sin saldo suficiente dice cuántos puntos faltan', async () => {
+      boostResponse = () =>
+        new Response(
+          JSON.stringify({ type: 'about:blank', title: 'Conflict', status: 409, code: 'insufficient_points', missing: 200 }),
+          { status: 409, headers: { 'content-type': 'application/problem+json' } }
+        );
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Mejoras' }));
+      const level = within(screen.getByRole('region', { name: 'Nivel' }));
+
+      fireEvent.click(await level.findByRole('button', { name: 'Mejorar (500 puntos) /' }));
+
+      expect(await level.findByText(/Te faltan 200 puntos/)).toBeTruthy();
+    });
+  });
+
+  it('sin nivel 2 de mejoras, el banner explica que es un beneficio', () => {
+    renderSettings({ server: { ...server, boostLevel: 0 } });
+    const banner = within(screen.getByRole('region', { name: 'Banner' }));
+    expect(banner.queryByLabelText('_cambiar banner')).toBeNull();
+    expect(banner.getByText(/beneficio del nivel 2/)).toBeTruthy();
   });
 
   it('ROLES muestra los permisos en castellano con su interruptor', () => {

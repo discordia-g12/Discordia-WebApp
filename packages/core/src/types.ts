@@ -249,6 +249,10 @@ export interface ServerBackendResponse {
   my_permissions?: number;
   /** Suspendido por el staff (ADR-002 de Server-Roles): viene sin canales ni categorías. */
   is_suspended?: boolean;
+  /** Nivel de mejoras (boosts), de 0 a 3. Lo decide Payments; Server-Roles lo guarda y lo devuelve. */
+  boost_level?: number;
+  /** Código de la invitación propia (beneficio del nivel 3), si tiene. */
+  vanity_invite_code?: string | null;
   channels: ChannelBackendResponse[];
   categories?: CategoryBackendResponse[];
 }
@@ -330,7 +334,8 @@ export interface Server {
   unread?: boolean;
   mentions?: number;
   muted?: boolean;
-  vanityUrl?: string;
+  /** Código de la invitación personalizada (nivel 3 de mejoras): se une con /invite/<código>. */
+  vanityInviteCode?: string;
   createdAt?: string;
   /**
    * Suspendido por el staff de la plataforma: sigue en la lista con el cartel "suspended", sin canales, y al abrirlo

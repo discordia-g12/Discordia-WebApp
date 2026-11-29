@@ -166,6 +166,12 @@ export function ChannelSidebar({
       <div className={styles.identity}>
         <ServerIcon server={server} size="sm" />
         <span className={styles.identityName}>{server.name}</span>
+        {/* Insignia del nivel 3 de mejoras, para todos los miembros (ADR-001 de Payments §2.10) */}
+        {server.boostLevel >= 3 && (
+          <span className={styles.boostedBadge} title="Este servidor alcanzó el nivel 3 de mejoras">
+            servidor boosteado
+          </span>
+        )}
       </div>
       <div className={styles.top}>
         {onInvitePeople && (

@@ -85,10 +85,7 @@ export function useUserSettingsState(props: UserSettingsProps) {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [paymentStatus, setPaymentStatus] = useState<'idle' | 'paying' | 'success' | 'rejected'>('idle');
 
-  // Billing Tab State
-  const [points, setPoints] = useState<number>(baseUser.points ?? 840);
-  const [purchasingPackage, setPurchasingPackage] = useState<number | null>(null);
-  const [billingFeedback, setBillingFeedback] = useState<string | null>(null);
+  // Puntos: saldo, compra e historial reales (PointsCell, Payments)
 
   // Notificación, Voz y Experiencia (salvo el tema) son preferencias de este navegador: app/preferences.ts
 
@@ -265,17 +262,6 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setIsPremium(false);
   };
 
-  // Purchase points package
-  const handleBuyPoints = (amount: number) => {
-    setPurchasingPackage(amount);
-    setTimeout(() => {
-      setPoints((prev) => prev + amount);
-      setPurchasingPackage(null);
-      setBillingFeedback(`Compraste ${amount.toLocaleString('es-AR')} puntos.`);
-      setTimeout(() => setBillingFeedback(null), 3500);
-    }, 1000);
-  };
-
   const copyBackupCodesToClipboard = () => {
     const codesToCopy = backupCodes.length > 0 ? backupCodes : BACKUP_CODES;
     navigator.clipboard.writeText(codesToCopy.join('\n'));
@@ -346,17 +332,10 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setBillingCycle,
     paymentStatus,
     setPaymentStatus,
-    points,
-    setPoints,
-    purchasingPackage,
-    setPurchasingPackage,
-    billingFeedback,
-    setBillingFeedback,
     handleSaveProfile,
     handleUpdatePassword,
     handleSubscribePremium,
     handleCancelPremium,
-    handleBuyPoints,
     copyBackupCodesToClipboard,
   };
 }

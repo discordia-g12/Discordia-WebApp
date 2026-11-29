@@ -1,17 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { configureClient } from '../client';
-import { ApiError } from '../errors';
+import { ApiError, PROBLEM_TYPES } from '../errors';
 import {
   deleteServer,
   editChannel,
   isLocalCategoryId,
   mapServerFromBackend,
   removeServerBanner,
+  removeVanityInvite,
   serverBannerErrorMessage,
   serverSettingsErrorMessage,
   serverSettingsValidationError,
   updateServer,
   updateServerBanner,
+  setVanityInvite,
+  vanityCodeError,
+  vanityInviteErrorMessage,
 } from '../servers';
 import type { ChannelBackendResponse, ServerBackendResponse } from '../../types';
 
@@ -47,6 +51,17 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('mapServerFromBackend', () => {
+  it('trae el nivel de mejoras y la invitación propia (Payments, vía Server-Roles)', () => {
+    expect(mapServerFromBackend(backendServer({ boost_level: 3, vanity_invite_code: 'mi-server' }))).toMatchObject({
+      boostLevel: 3,
+      vanityInviteCode: 'mi-server',
+    });
+    const plain = mapServerFromBackend(backendServer());
+    expect(plain.boostLevel).toBe(0);
+    expect(plain.vanityInviteCode).toBeUndefined();
+  });
+
+
   it('trae la descripción, el ícono y el banner (el fondo de la franja del servidor)', () => {
     const server = mapServerFromBackend(
       backendServer({ description: 'Hola', icon_url: 'https://x/i.webp', banner_url: 'https://x/b.webp' })
@@ -207,6 +222,38 @@ describe('configuración del servidor', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body)).toEqual({ name: 'Nuevo' });
     expect(server.name).toBe('Nuevo');
+  });
+
+  it('setVanityInvite manda el código normalizado; removeVanityInvite lo borra', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(backendServer({ vanity_invite_code: 'mi-server' })));
+
+    const updated = await setVanityInvite('srv-1', '  Mi-Server ');
+    await removeVanityInvite('srv-1');
+
+    const [url, put] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:8000/api/v1/servers/srv-1/vanity-invite');
+    expect(put.method).toBe('PUT');
+    expect(JSON.parse(put.body)).toEqual({ code: 'mi-server' });
+    expect(updated.vanityInviteCode).toBe('mi-server');
+    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
+  });
+
+  it.each([
+    ['mi-server', null],
+    ['abc', null],
+    ['ab', 'error'],
+    ['-abc', 'error'],
+    ['abc-', 'error'],
+    ['con espacio', 'error'],
+    ['a'.repeat(17), 'error'],
+  ])('vanityCodeError(%s)', (code, expected) => {
+    expect(vanityCodeError(code) === null ? null : 'error').toBe(expected);
+  });
+
+  it('vanityInviteErrorMessage explica el nivel, el código tomado y el permiso', () => {
+    expect(vanityInviteErrorMessage(new ApiError({ status: 403, type: PROBLEM_TYPES.BOOST_LEVEL_REQUIRED }))).toContain('nivel 3');
+    expect(vanityInviteErrorMessage(new ApiError({ status: 409 }))).toBe('Ese código ya lo usa otro servidor. Probá con otro.');
+    expect(vanityInviteErrorMessage(new ApiError({ status: 403 }))).toContain('Gestionar servidor');
   });
 
   it('updateServerBanner sube el archivo en el campo "banner"; removeServerBanner lo borra', async () => {

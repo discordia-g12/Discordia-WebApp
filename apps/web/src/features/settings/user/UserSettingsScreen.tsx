@@ -6,6 +6,7 @@ import { Choice, Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, ty
 import type { UserSettingsProps } from './useUserSettingsState';
 import { useUserSettingsState, type UserSettingsState } from './useUserSettingsState';
 import { useWebPushToggle } from './useWebPushToggle';
+import { PointsCell } from './PointsCell';
 import { CHAT_FONT_SIZE_MAX, CHAT_FONT_SIZE_MIN, usePreferences, type MessageMode } from '../../../app/preferences';
 import { useDesktopNotificationsToggle } from '../../notifications/useAppNotificationAlerts';
 import { canChooseAudioOutput, selectedDevice, useAudioDevices, useMicrophoneTest, type AudioDevice } from '../../voice/audioDevices';
@@ -420,12 +421,6 @@ const PREMIUM_FEATURES = [
   'mensajes de hasta 4.000 caracteres',
 ];
 
-const POINT_PACKS = [
-  { points: 500, price: '$4.99', badge: null },
-  { points: 1000, price: '$9.49', badge: '5% menos' },
-  { points: 2500, price: '$21.99', badge: '12% menos' },
-  { points: 5000, price: '$39.99', badge: 'conviene' },
-];
 
 function BillingSection({ s }: { s: UserSettingsState }) {
   const price = s.billingCycle === 'monthly' ? '$9.99 por mes' : '$99.99 por año';
@@ -463,29 +458,7 @@ function BillingSection({ s }: { s: UserSettingsState }) {
         )}
       </SettingsCell>
 
-      <SettingsCell title="Puntos" soon>
-        <p className={styles.points}>
-          {s.points.toLocaleString('es-AR')}
-          <span className={styles.pointsUnit}> puntos</span>
-        </p>
-        <p className={styles.note}>/ Para mejoras de servidor (500 puntos) y emojis propios.</p>
-        <ul className={styles.packs}>
-          {POINT_PACKS.map((pack) => (
-            <li key={pack.points}>
-              <span>
-                <strong>{pack.points.toLocaleString('es-AR')}</strong> puntos
-                {pack.badge && <span className={styles.badge}>{pack.badge}</span>}
-              </span>
-              <span className={styles.packAction}>
-                {pack.price}{' '}
-                <ActionLink onPress={() => s.handleBuyPoints(pack.points)} disabled={s.purchasingPackage === pack.points}>
-                  {s.purchasingPackage === pack.points ? 'comprando' : 'comprar'}
-                </ActionLink>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </SettingsCell>
+      <PointsCell />
     </>
   );
 }

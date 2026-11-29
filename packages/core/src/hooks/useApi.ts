@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { getMyProfile, upsertMyProfile, CreateProfileRequest } from '../api/users';
 import {
   getServers,
+  setVanityInvite,
+  removeVanityInvite,
   getServerMembers,
   createServer,
   CreateServerRequest,
@@ -535,3 +537,17 @@ export function useMemberGrowthQuery(
   });
 }
 
+
+/**
+ * Invitación personalizada (nivel 3 de mejoras): `code` la guarda o la reemplaza, null la quita. Recarga los
+ * servidores: el nuevo `vanityInviteCode` viene con el servidor.
+ */
+export function useVanityInviteMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string | null) => (code === null ? removeVanityInvite(serverId) : setVanityInvite(serverId, code)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['servers'] });
+    },
+  });
+}
