@@ -23,7 +23,7 @@ export interface VanityInviteCellProps {
 type Message = { tone: 'default' | 'error'; text: string };
 
 /** Enlace completo de un código: el mismo /invite/<código> que las invitaciones comunes. */
-export function vanityInviteUrl(code: string): string {
+function vanityInviteUrl(code: string): string {
   return `${window.location.origin}/invite/${code}`;
 }
 
