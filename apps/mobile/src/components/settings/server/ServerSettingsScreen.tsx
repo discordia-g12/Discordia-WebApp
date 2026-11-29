@@ -16,7 +16,7 @@ import {
 import { useData, useUI } from '../../../providers/AppProviders'
 import { makeStyles } from '../../../theme'
 import { ActionLink, BlockButton, ServerIcon, ServerStrip, Text, UnderlineInput } from '../../../ui'
-import { pickBannerImage, pickSquareImage, toUploadFile } from '../../../utils/images'
+import { pickBannerImage, pickServerIconImage, toUploadFile } from '../../../utils/images'
 import ConfirmModal from '../../shared/ConfirmModal'
 import type { Server } from '../../../types'
 import { SettingsCell, SettingsScreen, type SettingsSection } from '../SettingsScreen'
@@ -250,6 +250,8 @@ function IconCell({ server, index }: { server: Server; index: number }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const iconUrl = server.iconUrl || null
+  // Nivel 1 de mejoras: el ícono puede ser animado (GIF)
+  const animatedIcon = server.boostLevel >= 1
 
   const run = async (icon: Parameters<typeof setServerIcon>[1], done: string) => {
     setBusy(true)
@@ -265,7 +267,7 @@ function IconCell({ server, index }: { server: Server; index: number }) {
   }
 
   const pick = async () => {
-    const picked = await pickSquareImage('icono')
+    const picked = await pickServerIconImage('icono', { allowAnimated: animatedIcon })
     if (!picked) return
     if ('error' in picked) {
       setError(picked.error)
@@ -288,7 +290,11 @@ function IconCell({ server, index }: { server: Server; index: number }) {
         )}
       </View>
       <Text variant="meta" tone={error ? 'default' : 'muted'} bold={!!error}>
-        / {error ?? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo.'}
+        /{' '}
+        {error ??
+          (animatedIcon
+            ? 'JPEG, PNG, WebP o GIF animado (nivel 1 de mejoras), hasta 5 MB. Se guarda al elegirlo.'
+            : 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo.')}
       </Text>
     </SettingsCell>
   )

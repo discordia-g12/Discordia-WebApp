@@ -8,6 +8,7 @@ import {
   PERMISSION_BITS,
   SERVER_DESCRIPTION_MAX_LENGTH,
   SERVER_NAME_MAX_LENGTH,
+  canInServer,
   canSeeSettingsSection,
   errorMessageFor,
   memberActionsIn,
@@ -37,6 +38,7 @@ import { MemberGrowthChart } from '../../servers/MemberGrowthChart';
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics';
 import { AuditLogViewer } from './audit';
 import { BoostCells } from './BoostCells';
+import { VanityInviteCell } from './VanityInviteCell';
 import styles from './ServerSettingsScreen.module.css';
 
 type Section = 'overview' | 'roles' | 'members' | 'bans' | 'channels' | 'moderation' | 'notifications' | 'emojis' | 'boost';
@@ -50,7 +52,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'moderation', label: 'Moderación', items: ['Filtros', 'Palabras bloqueadas', 'Registro de auditoría'] },
   { id: 'notifications', label: 'Notificación', items: ['Frecuencia', 'Silenciar servidor'] },
   { id: 'emojis', label: 'Emojis', items: ['Emojis del servidor'] },
-  { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas'] },
+  { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas', 'Invitación personalizada'] },
 ];
 
 export interface ServerSettingsScreenProps extends ServerSettingsProps {
@@ -117,7 +119,7 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
       {section === 'moderation' && <ModerationSection s={s} />}
       {section === 'notifications' && <NotificationsSection serverId={s.serverState.id} />}
       {section === 'emojis' && <EmojisSection s={s} />}
-      {section === 'boost' && <BoostSection s={s} />}
+      {section === 'boost' && <BoostSection s={s} server={server} />}
     </SettingsScreen>
   );
 }
@@ -1184,6 +1186,17 @@ function EmojisSection({ s }: { s: ServerSettingsState }) {
 // ==========================================
 
 
-function BoostSection({ s }: { s: ServerSettingsState }) {
-  return <BoostCells serverId={s.serverState.id} />;
+function BoostSection({ s, server }: { s: ServerSettingsState; server: Server }) {
+  return (
+    <>
+      <BoostCells serverId={s.serverState.id} />
+      {/* El nivel que aplicó Server-Roles: es quien valida la invitación (puede ir unos segundos atrás de Payments) */}
+      <VanityInviteCell
+        serverId={s.serverState.id}
+        level={server.boostLevel ?? 0}
+        code={server.vanityInviteCode}
+        canManage={canInServer(server, s.user.id, 'MANAGE_SERVER')}
+      />
+    </>
+  );
 }

@@ -13,8 +13,14 @@ export interface PickedImage {
 
 export type PickResult = { image: PickedImage } | { error: string } | null
 
-const MIME_BY_EXTENSION: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
-const EXTENSION_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+}
+const EXTENSION_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
 
 /**
  * Abre la galería para elegir una imagen cuadrada (avatar o ícono de servidor) y revisa formato y tamaño
@@ -22,6 +28,24 @@ const EXTENSION_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/
  */
 export function pickSquareImage(defaultName: string): Promise<PickResult> {
   return pickImage(defaultName, { allowsEditing: true, aspect: [1, 1] })
+}
+
+/**
+ * Ícono de un servidor. Con el nivel 1 de mejoras puede ser animado (GIF): ahí se elige sin recortar y sin
+ * comprimir, porque en Android el recorte o `quality` < 1 dejan solo el primer cuadro (docs de expo-image-picker
+ * v58), y en iOS se pide el archivo tal cual (`Current`). Server-Roles lo recorta al centro en 256 px.
+ */
+export function pickServerIconImage(defaultName: string, { allowAnimated }: { allowAnimated: boolean }): Promise<PickResult> {
+  if (!allowAnimated) return pickSquareImage(defaultName)
+  return pickImage(
+    defaultName,
+    {},
+    {
+      quality: 1,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    },
+    true
+  )
 }
 
 /**
@@ -34,7 +58,9 @@ export function pickBannerImage(defaultName: string): Promise<PickResult> {
 
 async function pickImage(
   defaultName: string,
-  crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>
+  crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>,
+  extra: Pick<ImagePicker.ImagePickerOptions, 'quality' | 'preferredAssetRepresentationMode'> = { quality: 0.8 },
+  allowAnimated = false
 ): Promise<PickResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
   if (!permission.granted) return { error: 'Necesitamos acceso a tus fotos para elegir una imagen.' }
@@ -42,7 +68,7 @@ async function pickImage(
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     ...crop,
-    quality: 0.8,
+    ...extra,
   })
   if (result.canceled) return null
 
@@ -51,7 +77,7 @@ async function pickImage(
   // Un HEIC de iPhone no pasa: el backend solo acepta JPEG, PNG o WebP
   const extension = (asset.fileName || asset.uri).split('?')[0].split('.').pop()?.toLowerCase() ?? ''
   const mimeType = asset.mimeType || MIME_BY_EXTENSION[extension] || ''
-  const error = imageFileError({ type: mimeType, size: asset.fileSize ?? 0 })
+  const error = imageFileError({ type: mimeType, size: asset.fileSize ?? 0 }, { allowAnimated })
   if (error) return { error }
 
   return {
