@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Image, View } from 'react-native'
 import {
+  canInServer,
   canSeeSettingsSection,
   memberActionsIn,
   SERVER_DESCRIPTION_MAX_LENGTH,
@@ -24,6 +25,7 @@ import { RoleSaveBar, RolesSection } from './RolesSection'
 import { BansSection, MembersSection } from './MembersSection'
 import { AuditSection } from './AuditSection'
 import { BoostSection } from './BoostSection'
+import { VanityInviteCell } from './VanityInviteCell'
 import { remoteImage } from '../../../utils/remoteImage'
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart'
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics'
@@ -152,7 +154,12 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
 
       {section === 'audit' && <AuditSection serverId={server.id} />}
 
-      {section === 'boost' && <BoostSection serverId={server.id} />}
+      {section === 'boost' && (
+        <>
+          <BoostSection serverId={server.id} />
+          <VanityInviteCell server={server} canManage={canInServer(server, currentUserId, 'MANAGE_SERVER')} index={2} />
+        </>
+      )}
 
       <ConfirmModal
         visible={!!pending}
