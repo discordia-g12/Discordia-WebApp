@@ -334,7 +334,8 @@ export interface Server {
   unread?: boolean;
   mentions?: number;
   muted?: boolean;
-  vanityUrl?: string;
+  /** Código de la invitación personalizada (nivel 3 de mejoras): se une con /invite/<código>. */
+  vanityInviteCode?: string;
   createdAt?: string;
   /**
    * Suspendido por el staff de la plataforma: sigue en la lista con el cartel "suspended", sin canales, y al abrirlo

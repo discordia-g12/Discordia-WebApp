@@ -50,11 +50,11 @@ describe('mapServerFromBackend', () => {
   it('trae el nivel de mejoras y la invitación propia (Payments, vía Server-Roles)', () => {
     expect(mapServerFromBackend(backendServer({ boost_level: 3, vanity_invite_code: 'mi-server' }))).toMatchObject({
       boostLevel: 3,
-      vanityUrl: 'mi-server',
+      vanityInviteCode: 'mi-server',
     });
     const plain = mapServerFromBackend(backendServer());
     expect(plain.boostLevel).toBe(0);
-    expect(plain.vanityUrl).toBeUndefined();
+    expect(plain.vanityInviteCode).toBeUndefined();
   });
 
 

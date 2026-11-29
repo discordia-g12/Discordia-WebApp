@@ -312,6 +312,9 @@ const DECLINE_REASONS: Record<string, string> = {
 };
 
 /** Mensaje para mostrar si una compra no se acreditó (CA 2 de Comprar puntos). */
+/** 429 del gateway (límite por minuto): el pedido no llegó a Payments, así que no se cobró ni se gastó nada. */
+const TOO_MANY_REQUESTS = 'Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.';
+
 export function purchaseErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
@@ -331,6 +334,7 @@ export function purchaseErrorMessage(err: unknown): string {
         return 'Revisá el número de tarjeta.';
     }
   }
+  if (err instanceof ApiError && err.status === 429) return TOO_MANY_REQUESTS;
   if (isOutcomeUnknown(err)) return 'No pudimos confirmar la compra. Probá de nuevo: no se cobra dos veces.';
   return 'No se pudo hacer la compra. Probá de nuevo.';
 }
@@ -357,6 +361,7 @@ export function boostErrorMessage(err: unknown): string {
         return 'Ese boost ya lo retiraste.';
     }
   }
+  if (err instanceof ApiError && err.status === 429) return TOO_MANY_REQUESTS;
   if (isOutcomeUnknown(err)) return 'No pudimos confirmar el boost. Probá de nuevo: no se cobra dos veces.';
   return 'No se pudo completar. Probá de nuevo.';
 }

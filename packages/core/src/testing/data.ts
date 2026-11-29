@@ -229,7 +229,7 @@ export const SERVERS: Server[] = [
     boostLevel: 2,
     boostCount: 8,
     unreadCount: 3,
-    vanityUrl: 'discordia.gg/indie-devs',
+    vanityInviteCode: 'indie-devs',
     createdAt: '2022-01-10T12:00:00.000Z',
     roles: INITIAL_ROLES,
     members: Object.values(USERS),

@@ -140,7 +140,7 @@ export function mapServerFromBackend(raw: ServerBackendResponse): Server {
     // Lo decide Payments (mejoras) y lo guarda Server-Roles: habilita banner, ícono animado e invitación propia
     boostLevel: raw.boost_level ?? 0,
     boostCount: 0,
-    vanityUrl: raw.vanity_invite_code || undefined,
+    vanityInviteCode: raw.vanity_invite_code || undefined,
     createdAt: raw.created_at,
     isSuspended,
   };
@@ -306,6 +306,52 @@ export function serverBannerErrorMessage(err: unknown): string {
     return 'Necesitás el permiso Gestionar servidor para cambiar el banner.';
   }
   return imageUploadErrorMessage(err);
+}
+
+/** Nivel de mejoras que desbloquea la invitación personalizada (Payments, ADR-001 §2.10). */
+export const VANITY_INVITE_LEVEL = 3;
+
+/** El mismo formato que exige Server-Roles: 3 a 16 caracteres, minúsculas, números y guiones internos. */
+const VANITY_CODE_PATTERN = /^[a-z0-9][a-z0-9-]{1,14}[a-z0-9]$/;
+
+/** Lo que escribió el usuario, como lo va a guardar el backend (sin espacios y en minúsculas). */
+export function normalizeVanityCode(input: string): string {
+  return input.trim().toLowerCase();
+}
+
+/** Error de formato para mostrar antes de mandarlo, o null si el código sirve. */
+export function vanityCodeError(code: string): string | null {
+  return VANITY_CODE_PATTERN.test(code)
+    ? null
+    : 'De 3 a 16 caracteres: letras minúsculas, números y guiones (no al principio ni al final).';
+}
+
+/**
+ * Invitación personalizada (beneficio del nivel 3 de mejoras): el servidor elige el código, sin vencimiento ni
+ * límite de usos. Se une con el mismo /invite/<código>. Reemplaza la anterior si había.
+ */
+export async function setVanityInvite(serverId: string, code: string): Promise<Server> {
+  return mapServerFromBackend(
+    await api.put<ServerBackendResponse>(`/api/v1/servers/${serverId}/vanity-invite`, { code: normalizeVanityCode(code) })
+  );
+}
+
+/** Quita la invitación personalizada: el código queda libre. */
+export async function removeVanityInvite(serverId: string): Promise<Server> {
+  return mapServerFromBackend(await api.delete<ServerBackendResponse>(`/api/v1/servers/${serverId}/vanity-invite`));
+}
+
+/** Mensaje para mostrar si no se pudo guardar o quitar la invitación personalizada. */
+export function vanityInviteErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.type === PROBLEM_TYPES.BOOST_LEVEL_REQUIRED) {
+      return `La invitación personalizada es un beneficio del nivel ${VANITY_INVITE_LEVEL} de mejoras del servidor.`;
+    }
+    if (err.status === 409) return 'Ese código ya lo usa otro servidor. Probá con otro.';
+    if (err.status === 422) return 'De 3 a 16 caracteres: letras minúsculas, números y guiones (no al principio ni al final).';
+    if (err.status === 403) return 'Necesitás el permiso Gestionar servidor para cambiar la invitación.';
+  }
+  return 'No se pudo guardar la invitación. Probá de nuevo.';
 }
 
 /**
