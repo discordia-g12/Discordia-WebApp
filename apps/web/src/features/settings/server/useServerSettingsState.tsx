@@ -74,7 +74,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
   const [spamFilter, setSpamFilter] = useState(true);
   const [requireEmail, setRequireEmail] = useState(true);
   const [require2FA, setRequire2FA] = useState(false);
-  const [blockedWords, setBlockedWords] = useState('scam, phishing, free-nitro-link, malware');
 
 
   // Emojis Tab States
@@ -310,8 +309,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setRequireEmail,
     require2FA,
     setRequire2FA,
-    blockedWords,
-    setBlockedWords,
     customEmojis,
     setCustomEmojis,
     handleIconUpload,

@@ -2,13 +2,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { configureClient } from '../client';
 import { ApiError } from '../errors';
 import {
+  addBannedWord,
+  addBannedWordErrorMessage,
   banErrorMessage,
   banMember,
+  getBannedWords,
   getServerBans,
   kickErrorMessage,
   kickMember,
   muteErrorMessage,
   muteMember,
+  removeBannedWord,
+  removeBannedWordErrorMessage,
   unbanErrorMessage,
   unbanMember,
   unmuteMember,
@@ -161,5 +166,70 @@ describe('mensajes de error de moderación', () => {
     expect(kickErrorMessage(apiError(403))).toBe('Necesitás el permiso "Expulsar miembros" para hacer esto.');
     expect(muteErrorMessage(apiError(400))).toBe('No podés silenciar al dueño del servidor ni a vos mismo.');
     expect(muteErrorMessage(apiError(404))).toBe('Esa persona no estaba silenciada.');
+  });
+});
+
+describe('palabras prohibidas', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    configureClient({
+      baseUrl: 'http://localhost:8000',
+      getToken: vi.fn().mockResolvedValue('jwt-token'),
+      onAuthFailure: vi.fn(),
+      timeoutMs: 500,
+    });
+  });
+
+  const backendWord = {
+    id: 'w-1',
+    server_id: 'srv-1',
+    word: 'scam',
+    created_by: 'owner',
+    created_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('lista las palabras del servidor en camelCase', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([backendWord]));
+    globalThis.fetch = fetchMock;
+
+    const words = await getBannedWords('srv-1');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/api/v1/servers/srv-1/banned-words');
+    expect(words).toEqual([
+      { id: 'w-1', serverId: 'srv-1', word: 'scam', createdBy: 'owner', createdAt: '2026-01-01T00:00:00Z' },
+    ]);
+  });
+
+  it('agrega una palabra con POST sin espacios sobrantes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(backendWord, 201));
+    globalThis.fetch = fetchMock;
+
+    const created = await addBannedWord('srv-1', '  scam  ');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:8000/api/v1/servers/srv-1/banned-words');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ word: 'scam' });
+    expect(created.word).toBe('scam');
+  });
+
+  it('quita una palabra con DELETE por id', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    globalThis.fetch = fetchMock;
+
+    await removeBannedWord('srv-1', 'w-1');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:8000/api/v1/servers/srv-1/banned-words/w-1');
+    expect(init.method).toBe('DELETE');
+  });
+
+  it('explica los errores al agregar y quitar', () => {
+    expect(addBannedWordErrorMessage(apiError(409))).toBe('Esa palabra ya está en la lista.');
+    expect(addBannedWordErrorMessage(apiError(400))).toContain('500');
+    expect(addBannedWordErrorMessage(apiError(403))).toContain('Gestionar mensajes');
+    expect(addBannedWordErrorMessage(apiError(500))).toBe('No se pudo agregar la palabra.');
+    expect(removeBannedWordErrorMessage(apiError(404))).toBe('Esa palabra ya no está en la lista.');
+    expect(removeBannedWordErrorMessage(apiError(500))).toBe('No se pudo quitar la palabra.');
   });
 });

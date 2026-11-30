@@ -163,6 +163,24 @@ export interface ServerBan {
   createdAt: string;
 }
 
+/** DTO de una palabra prohibida retornado por Server-Roles-Core-Service */
+export interface BannedWordBackendResponse {
+  id: string;
+  server_id: string;
+  word: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Palabra o frase prohibida de un servidor: los mensajes que la contienen no se publican. */
+export interface BannedWord {
+  id: string;
+  serverId: string;
+  word: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export interface ServerOwnershipTransferBackendResponse {
   id: string;
   server_id: string;

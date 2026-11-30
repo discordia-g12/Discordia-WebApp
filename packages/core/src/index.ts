@@ -62,6 +62,7 @@ export * from './admin/permissions';
 export * from './admin/roles';
 export * from './admin/channelOverrides';
 export * from './admin/members';
+export * from './admin/bannedWords';
 export * from './audit';
 
 // Búsqueda de mensajes de un servidor por texto y autor (ADR-04 de Chat-Engine)
