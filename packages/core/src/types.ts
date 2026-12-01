@@ -4,6 +4,7 @@
  * quedan en cada app.
  */
 
+import type { MessageEmoji } from './chat/customEmojis';
 import type { MessageMentions } from './chat/mentions';
 
 /** Estados de presencia y disponibilidad de un usuario. */
@@ -320,11 +321,14 @@ export interface MessageBackendPayload {
   type?: string;
   mentions?: MessageMentions;
   attachments?: MessageAttachment[];
+  emojis?: MessageEmoji[];
   reactions?: Array<{
     emoji: string;
     count: number;
     users: string[];
     emojiId?: string;
+    imageUrl?: string;
+    animated?: boolean;
   }>;
   /** Fijado en el canal o DM (Chat-Engine ADR-05). Siempre viene, también en false. */
   pinned?: boolean;
@@ -428,6 +432,8 @@ export interface Message {
   /** Mensaje del sistema (`type: 'system'`), según Chat-Engine: qué pasó y a quién (ver chat/system.ts). */
   system?: SystemMessageInfo;
   reactions?: Reaction[];
+  /** Emojis personalizados que usa el texto (`<:nombre:id>`): copia que guarda Chat, para dibujarlos. */
+  emojis?: MessageEmoji[];
   attachments?: MessageAttachment[];
   embeds?: MessageEmbed[];
   /** Menciones que notifican, según Chat-Engine (#46). Los mensajes anteriores las traen vacías. */

@@ -29,6 +29,8 @@ import {
   type DmHeaderLayout,
   reactionCustomEmoji,
   type CustomReactionEmoji,
+  splitCustomEmojis,
+  type MessageEmoji,
   type MessageMentions,
   type ServerEmoji,
   useServerEmojisQuery,
@@ -629,6 +631,7 @@ export function ChatView(props: ChatViewProps) {
         onJumpTo={(id) => void jump.jumpTo(id)}
         writeBlock={props.writeBlock ?? null}
         placeholder={thread ? 'Responder en el hilo' : undefined}
+        serverId={props.channel?.serverId}
       />
     </div>
   );
@@ -907,6 +910,7 @@ function MessageRow({
           <p className={styles.content}>
             <FormattedContent
               content={msg.content}
+              emojis={msg.emojis}
               mentions={msg.mentions}
               users={users}
               names={names}
@@ -1058,12 +1062,14 @@ function MessageRow({
  */
 function FormattedContent({
   content,
+  emojis,
   mentions,
   users,
   names,
   onOpenUserProfile,
 }: {
   content: string;
+  emojis?: MessageEmoji[];
   mentions?: MessageMentions;
   users: Record<string, User>;
   names: MentionNames;
@@ -1072,7 +1078,7 @@ function FormattedContent({
   return (
     <>
       {splitMentions(sanitizeText(content), mentions).map((segment, index) => {
-        if (segment.type === 'text') return <InlineText key={index} text={segment.text} />;
+        if (segment.type === 'text') return <EmojiText key={index} text={segment.text} emojis={emojis} />;
         if (segment.type === 'user') {
           return users[segment.id] ? (
             <button key={index} type="button" className={styles.mention} onClick={() => onOpenUserProfile?.(segment.id)}>
@@ -1091,6 +1097,27 @@ function FormattedContent({
           </span>
         ) : (
           <Fragment key={index}>{label}</Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** Texto con los emojis personalizados (`<:nombre:id>`) dibujados como imagen; si no hay copia, como `:nombre:`. */
+function EmojiText({ text, emojis }: { text: string; emojis?: MessageEmoji[] }) {
+  return (
+    <>
+      {splitCustomEmojis(text, emojis).map((segment, index) => {
+        if (segment.type === 'text') return <InlineText key={index} text={segment.text} />;
+        if (!segment.emoji) return <Fragment key={index}>:{segment.name}:</Fragment>;
+        return (
+          <img
+            key={index}
+            className={styles.customEmoji}
+            src={segment.emoji.imageUrl}
+            alt={`:${segment.name}:`}
+            title={`:${segment.name}:`}
+          />
         );
       })}
     </>
@@ -1243,6 +1270,7 @@ function Composer({
   onJumpTo,
   writeBlock,
   placeholder: placeholderOverride,
+  serverId,
 }: {
   chat: ChatViewState;
   users: Record<string, User>;
@@ -1250,6 +1278,8 @@ function Composer({
   onJumpTo: (messageId: string) => void;
   writeBlock: string | null;
   placeholder?: string;
+  /** Servidor del canal: sus emojis personalizados salen en el selector. Sin esto (DM), no hay. */
+  serverId?: string;
 }) {
   const placeholder =
     placeholderOverride ??
@@ -1328,6 +1358,8 @@ function Composer({
       {chat.isEmojiPickerOpen && (
         <Popover className={styles.composerEmojiPopover} label="Emojis" onClose={() => chat.setIsEmojiPickerOpen(false)}>
           <EmojiGrid
+            serverId={serverId}
+            onPickCustom={chat.handlePickCustomEmoji}
             onPick={(emoji) => {
               chat.setInputText((prev) => prev + emoji);
               chat.setIsEmojiPickerOpen(false);

@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from 'react';
-import { encodeMentions, isPinnableMessage, toggleReactionLocally, type CustomReactionEmoji, validateAttachmentFile, uploadAttachment, type PickedMention } from '@discordia/core';
+import { customEmojiLabel, encodeCustomEmojis, encodeMentions, isPinnableMessage, rememberCustomEmojis, toggleReactionLocally, type CustomReactionEmoji, validateAttachmentFile, uploadAttachment, type PickedMention } from '@discordia/core';
 import type { Channel, Message, MessageAttachment, Role, User } from '../../types';
 import { showToast, useUIStore } from '../../app/uiStore';
 
@@ -165,6 +165,8 @@ export function useChatViewState({
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   // Menciones elegidas en el autocompletado: se ven como @label y se envían como token
   const [pickedMentions, setPickedMentions] = useState<PickedMention[]>([]);
+  // Emojis personalizados elegidos del selector: se ven como :nombre: y se envían como token
+  const [pickedEmojis, setPickedEmojis] = useState<CustomReactionEmoji[]>([]);
 
   const composerInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -231,12 +233,24 @@ export function useChatViewState({
     composerInputRef.current?.focus();
   };
 
+  // Un emoji personalizado elegido del selector: se agrega como :nombre: y se convierte al enviar
+  const handlePickCustomEmoji = (emoji: CustomReactionEmoji) => {
+    rememberCustomEmojis([emoji]);
+    setInputText((prev) => prev + customEmojiLabel(emoji) + ' ');
+    setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    setIsEmojiPickerOpen(false);
+    composerInputRef.current?.focus();
+  };
+
   // Envío de mensaje
   const handleSend = async () => {
     if (isUploading) return;
     // Lo elegido en el autocompletado y, si se escribió a mano, el @username de un miembro
     const typed = (mentionables?.members ?? []).map((u) => ({ label: mentionLabel(u), token: `<@${u.id}>` }));
-    const sanitized = encodeMentions(sanitizeText(inputText.trim()), [...pickedMentions, ...typed]);
+    const sanitized = encodeCustomEmojis(
+      encodeMentions(sanitizeText(inputText.trim()), [...pickedMentions, ...typed]),
+      pickedEmojis
+    );
     if (!sanitized && !attachment && !pendingFile) return;
 
     let finalAttachment = attachment;
@@ -285,6 +299,7 @@ export function useChatViewState({
 
     setInputText('');
     setPickedMentions([]);
+    setPickedEmojis([]);
     setPendingFile(null);
     setAttachment(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -496,6 +511,7 @@ export function useChatViewState({
     handleToggleReaction,
     handleStartEdit,
     handleSaveEdit,
+    handlePickCustomEmoji,
     handleDeleteMessage,
     promptDeleteMessage,
     handleTogglePin,

@@ -18,6 +18,7 @@ import {
   type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles } from '../../theme'
+import MessageText from './MessageText'
 import ReplyQuote from './ReplyQuote'
 import SwipeToReply from './SwipeToReply'
 import { SquareAvatar, Text, distance, useReducedMotion, useRise } from '../../ui'
@@ -224,7 +225,11 @@ function MessageItem({
           </Text>
         )}
         <Text>
-          {mentionsToText(message.content, { user: mentionName ?? (() => 'usuario'), role: () => 'rol' })}
+          <MessageText
+            content={message.content}
+            emojis={message.emojis}
+            names={{ user: mentionName ?? (() => 'usuario'), role: () => 'rol' }}
+          />
           {(message.edited || message.editedTimestamp) && (
             <Text variant="meta" tone="muted">
               {' '}(editado)

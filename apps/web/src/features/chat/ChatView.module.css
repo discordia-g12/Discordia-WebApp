@@ -446,6 +446,13 @@
     color var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
+.customEmoji {
+  width: 1.375em;
+  height: 1.375em;
+  object-fit: contain;
+  vertical-align: -0.3em;
+}
+
 .reactionImage {
   width: 1.25em;
   height: 1.25em;

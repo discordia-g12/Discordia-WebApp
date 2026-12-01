@@ -1,8 +1,16 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Pressable, TextInput, View } from 'react-native'
+import {
+  customEmojiLabel,
+  customEmojisToText,
+  encodeCustomEmojis,
+  rememberCustomEmojis,
+  type CustomReactionEmoji,
+} from '@discordia/core'
 import { makeStyles, useTheme } from '../../theme'
 import { Text, noWebOutline } from '../../ui'
 import ReplyQuote from './ReplyQuote'
+import ServerEmojiPickerModal from './ServerEmojiPickerModal'
 
 export interface PendingAttachment {
   uri: string
@@ -27,6 +35,8 @@ interface ComposerProps {
   onAttach?: () => void
   onRemoveAttachment?: () => void
   isUploading?: boolean
+  /** Servidor del canal: con él, un botón agrega sus emojis personalizados. Sin él (DM) no hay. */
+  serverId?: string
   /** Respondiendo a un mensaje: la cita va arriba de la barra. */
   replyingTo?: { author: string; text: string; onPress?: () => void; onCancel: () => void } | null
 }
@@ -43,11 +53,25 @@ export default function Composer({
   onAttach,
   onRemoveAttachment,
   isUploading = false,
+  serverId,
   replyingTo = null,
 }: ComposerProps) {
   const styles = useStyles()
   const { colors } = useTheme()
   const canSend = (!!value.trim() || !!attachment) && !isUploading
+  const [pickerOpen, setPickerOpen] = useState(false)
+  // Emojis elegidos del selector. En la barra se ven como :nombre:; quien usa el Composer recibe siempre el texto
+  // con el token (`<:nombre:id>`), así envía y edita sin enterarse.
+  const [picked, setPicked] = useState<CustomReactionEmoji[]>([])
+
+  const handleChangeText = (text: string) => onChangeText(encodeCustomEmojis(text, picked))
+  const handlePickEmoji = (emoji: CustomReactionEmoji) => {
+    rememberCustomEmojis([emoji])
+    setPicked(prev => (prev.some(e => e.id === emoji.id) ? prev : [...prev, emoji]))
+    const label = customEmojiLabel(emoji)
+    onChangeText(encodeCustomEmojis(`${customEmojisToText(value)}${label} `, [...picked, emoji]))
+    setPickerOpen(false)
+  }
 
   // En lugar de la barra, solo el aviso. Vuelve cuando el chat avisa que puede escribir (vence o se levanta el mute)
   if (blockedMessage !== null) {
@@ -109,12 +133,25 @@ export default function Composer({
           placeholder={placeholder ?? `Enviar mensaje a •${channelName}`}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.text}
-          value={value}
-          onChangeText={onChangeText}
+          value={customEmojisToText(value)}
+          onChangeText={handleChangeText}
           maxLength={2500}
           multiline
           accessibilityLabel={`Mensaje para ${channelName}`}
         />
+        {serverId && (
+          <Pressable
+            style={styles.emojiButton}
+            onPress={() => setPickerOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Emojis del servidor"
+          >
+            <Text variant="bodySmall" bold>
+              :)
+            </Text>
+          </Pressable>
+        )}
         <Pressable
           style={styles.send}
           onPress={onSend}
@@ -129,6 +166,14 @@ export default function Composer({
           </Text>
         </Pressable>
       </View>
+      {serverId && (
+        <ServerEmojiPickerModal
+          visible={pickerOpen}
+          serverId={serverId}
+          onPick={handlePickEmoji}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </View>
   )
 }
@@ -183,6 +228,13 @@ const useStyles = makeStyles(t => ({
     paddingVertical: t.space[3],
     paddingHorizontal: t.space[4],
     ...noWebOutline,
+  },
+  emojiButton: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: t.space[3],
+    borderLeftWidth: t.lines.hairline,
+    borderLeftColor: t.colors.line,
   },
   send: {
     alignSelf: 'stretch',

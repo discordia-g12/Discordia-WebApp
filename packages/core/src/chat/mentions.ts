@@ -5,6 +5,8 @@
  * Las expresiones son las mismas que en Chat-Engine (`src/helpers/mentions.ts`).
  */
 
+import { customEmojisToText } from './customEmojis';
+
 /** Lo que notifica de un mensaje, según Chat-Engine. */
 export interface MessageMentions {
   users: string[];
@@ -85,7 +87,7 @@ export function encodeMentions(text: string, picked: PickedMention[]): string {
 
 /**
  * El texto con las menciones como `@nombre` y `@rol`, para donde no se pueden mostrar resaltadas (vista
- * previa de una respuesta, fijados, copiar el mensaje, mobile).
+ * previa de una respuesta, fijados, copiar el mensaje, mobile). Los emojis personalizados quedan como `:nombre:`.
  */
 export function mentionsToText(
   content: string,
@@ -93,7 +95,7 @@ export function mentionsToText(
 ): string {
   return splitMentions(content)
     .map((segment) => {
-      if (segment.type === 'text') return segment.text;
+      if (segment.type === 'text') return customEmojisToText(segment.text);
       if (segment.type === 'user') return `@${names.user(segment.id)}`;
       if (segment.type === 'role') return `@${names.role(segment.id)}`;
       return '@everyone';

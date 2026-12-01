@@ -34,6 +34,8 @@ export function mergeIntoList(list: Message[], payload: MessageBackendPayload, n
     edited: payload.edited ?? (payload.editedTimestamp ? true : current.edited),
     editedTimestamp: payload.editedTimestamp ?? current.editedTimestamp,
     reactions: payload.reactions !== undefined ? payload.reactions : current.reactions,
+    // Editar cambia los emojis del texto: si el mensaje ya no trae ninguno, tampoco queda la copia
+    emojis: normalized.emojis,
     isPinned: normalized.isPinned,
     pinnedAt: normalized.pinnedAt,
     pinnedBy: normalized.pinnedBy,
