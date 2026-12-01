@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Animated, Image, Linking, Pressable, View } from 'react-native'
 import {
   WAVE_EMOJI,
@@ -51,6 +51,25 @@ interface MessageItemProps {
   describeUser?: (userId: string) => UserDisplay
   /** Responder a este mensaje: deslizarlo a la derecha (o la acción del lector de pantalla). */
   onReply?: () => void
+}
+
+/**
+ * "enviando/" solo si tarda: un mensaje normal se confirma en una fracción de segundo y el cartel no tiene que
+ * parpadear. Mientras tanto el mensaje ya se ve atenuado (pendiente).
+ */
+const SENDING_LABEL_DELAY_MS = 800
+function SendingLabel() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), SENDING_LABEL_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  if (!visible) return null
+  return (
+    <Text variant="meta" tone="muted" accessibilityLiveRegion="polite">
+      enviando/
+    </Text>
+  )
 }
 
 /**
@@ -151,8 +170,11 @@ function MessageItem({
       }
     : { disabled: true }
 
-  // Uno que todavía no confirmó el servidor (id temporal) no se puede citar
-  const reply = onReply && !pending && !failed && !message.id.startsWith('temp-') ? onReply : undefined
+  // Uno que todavía no confirmó el servidor (pendiente, fallido o con id temporal) no admite ninguna acción:
+  // editar, borrar, responder, reaccionar o abrir un hilo apuntan a un id que el servidor no conoce
+  const unsent = pending || failed || message.id.startsWith('temp-')
+  const reply = onReply && !unsent ? onReply : undefined
+  const longPress = unsent ? undefined : onLongPress
 
   const row = (
     <Animated.View style={[styles.row, grouped && styles.grouped, pending && styles.pending, highlighted && styles.highlighted, enter]}>
@@ -165,7 +187,7 @@ function MessageItem({
       </View>
       <Pressable
         style={styles.body}
-        onLongPress={onLongPress}
+        onLongPress={longPress}
         delayLongPress={250}
         // Con lector de pantalla no se puede deslizar: responder queda como acción del mensaje
         accessibilityActions={reply ? [{ name: 'reply', label: 'Responder' }] : undefined}
@@ -247,11 +269,12 @@ function MessageItem({
             </Pressable>
           );
         })}
-        {(pending || failed) && (
-          <Text variant="meta" tone={failed ? 'default' : 'muted'} bold={failed} accessibilityLiveRegion="polite">
-            {failed ? '/ no se envió' : 'enviando/'}
+        {failed && (
+          <Text variant="meta" bold accessibilityLiveRegion="polite">
+            / no se envió
           </Text>
         )}
+        {pending && !failed && <SendingLabel />}
         {!!message.reactions?.length && (
           <View style={styles.reactions}>
             {message.reactions.map(r => {
@@ -262,7 +285,7 @@ function MessageItem({
                 <Pressable
                   key={r.emoji}
                   style={[styles.reaction, hasReacted && styles.reactionMine]}
-                  onPress={() => onToggleReaction?.(message.id, r.emoji)}
+                  onPress={unsent ? undefined : () => onToggleReaction?.(message.id, r.emoji)}
                   accessibilityRole="button"
                   accessibilityLabel={`${r.emoji} ${r.count}`}
                 >
