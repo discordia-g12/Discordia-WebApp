@@ -85,29 +85,9 @@ export function useUserSettingsState(props: UserSettingsProps) {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [paymentStatus, setPaymentStatus] = useState<'idle' | 'paying' | 'success' | 'rejected'>('idle');
 
-  // Billing Tab State
-  const [points, setPoints] = useState<number>(baseUser.points ?? 840);
-  const [purchasingPackage, setPurchasingPackage] = useState<number | null>(null);
-  const [billingFeedback, setBillingFeedback] = useState<string | null>(null);
+  // Puntos: saldo, compra e historial reales (PointsCell, Payments)
 
-  // Appearance Tab State
-  const [theme, setTheme] = useState<'dark' | 'light' | 'auto'>('dark');
-  const [displayMode, setDisplayMode] = useState<'cozy' | 'compact'>('cozy');
-  const [fontSize, setFontSize] = useState<number>(14);
-
-  // Voice Tab State
-  const [inputDevice, setInputDevice] = useState('Default - Microphone (Built-in)');
-  const [outputDevice, setOutputDevice] = useState('Default - Speakers (Built-in)');
-  const [inputVolume, setInputVolume] = useState<number>(85);
-  const [outputVolume, setOutputVolume] = useState<number>(100);
-  const [isTestingMic, setIsTestingMic] = useState<boolean>(false);
-  const [micLevel, setMicLevel] = useState<number>(0);
-
-  // Notifications Tab State
-  const [enableDesktop, setEnableDesktop] = useState(true);
-  const [enableBadge, setEnableBadge] = useState(true);
-  const [enableSounds, setEnableSounds] = useState(true);
-  const [previewContent, setPreviewContent] = useState(true);
+  // Notificación, Voz y Experiencia (salvo el tema) son preferencias de este navegador: app/preferences.ts
 
   // Cargar estado inicial de 2FA
   useEffect(() => {
@@ -229,20 +209,6 @@ export function useUserSettingsState(props: UserSettingsProps) {
     }
   };
 
-  // Simulated Mic Testing Level Animation
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (isTestingMic) {
-      interval = setInterval(() => {
-        // Random volume fluctuations between 20% and 90%
-        setMicLevel(Math.floor(20 + Math.random() * 70));
-      }, 120);
-    } else {
-      setMicLevel(0);
-    }
-    return () => clearInterval(interval);
-  }, [isTestingMic]);
-
   // Save profile changes
   const handleSaveProfile = () => {
     const updated: User = {
@@ -294,17 +260,6 @@ export function useUserSettingsState(props: UserSettingsProps) {
     const confirmCancel = window.confirm('¿Cancelar tu suscripción a Discordia Premium?');
     if (!confirmCancel) return;
     setIsPremium(false);
-  };
-
-  // Purchase points package
-  const handleBuyPoints = (amount: number) => {
-    setPurchasingPackage(amount);
-    setTimeout(() => {
-      setPoints((prev) => prev + amount);
-      setPurchasingPackage(null);
-      setBillingFeedback(`Compraste ${amount.toLocaleString('es-AR')} puntos.`);
-      setTimeout(() => setBillingFeedback(null), 3500);
-    }, 1000);
   };
 
   const copyBackupCodesToClipboard = () => {
@@ -377,43 +332,10 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setBillingCycle,
     paymentStatus,
     setPaymentStatus,
-    points,
-    setPoints,
-    purchasingPackage,
-    setPurchasingPackage,
-    billingFeedback,
-    setBillingFeedback,
-    theme,
-    setTheme,
-    displayMode,
-    setDisplayMode,
-    fontSize,
-    setFontSize,
-    inputDevice,
-    setInputDevice,
-    outputDevice,
-    setOutputDevice,
-    inputVolume,
-    setInputVolume,
-    outputVolume,
-    setOutputVolume,
-    isTestingMic,
-    setIsTestingMic,
-    micLevel,
-    setMicLevel,
-    enableDesktop,
-    setEnableDesktop,
-    enableBadge,
-    setEnableBadge,
-    enableSounds,
-    setEnableSounds,
-    previewContent,
-    setPreviewContent,
     handleSaveProfile,
     handleUpdatePassword,
     handleSubscribePremium,
     handleCancelPremium,
-    handleBuyPoints,
     copyBackupCodesToClipboard,
   };
 }

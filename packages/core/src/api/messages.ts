@@ -127,19 +127,21 @@ export async function deleteMessage(
 
 /**
  * Alterna una reacción con emoji en un mensaje existente vía PUT.
- * Si el usuario ya había reaccionado con ese emoji, se retira; si no, se agrega.
+ * Si el usuario ya había reaccionado con ese emoji, se retira; si no, se agrega. Con `emojiId` es un emoji
+ * personalizado del servidor del canal (no se usan en DMs).
  */
 export async function toggleReaction(
   channelId: string,
   messageId: string,
-  emoji: string
+  emoji: string,
+  emojiId?: string
 ): Promise<Message> {
   const mock = getApiMock();
-  if (mock?.toggleReaction) return mock.toggleReaction(channelId, messageId, emoji);
+  if (mock?.toggleReaction) return mock.toggleReaction(channelId, messageId, emoji, emojiId);
 
   const updated = await api.put<Message>(
     `/api/v1/chat/channels/${channelId}/messages/${messageId}/reactions`,
-    { emoji }
+    emojiId ? { emoji, emojiId } : { emoji }
   );
   return normalizeMessage(updated);
 }

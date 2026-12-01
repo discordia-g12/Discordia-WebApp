@@ -1,6 +1,6 @@
 import { api } from './client';
 import { errorMessageFor } from './errors';
-import type { ServerBan, ServerBanBackendResponse } from '../types';
+import type { BannedWord, BannedWordBackendResponse, ServerBan, ServerBanBackendResponse } from '../types';
 
 /** Largo máximo del motivo de un baneo (igual que en Server-Roles-Core-Service). */
 export const BAN_REASON_MAX_LENGTH = 500;
@@ -130,5 +130,66 @@ export function muteErrorMessage(err: unknown): string {
       404: 'Esa persona no estaba silenciada.',
     },
     'No se pudo cambiar el silencio del miembro.'
+  );
+}
+
+/** Largo máximo de una palabra prohibida y cantidad máxima por servidor (igual que en Server-Roles-Core-Service). */
+export const BANNED_WORD_MAX_LENGTH = 100;
+export const BANNED_WORDS_MAX = 500;
+
+/** Adaptador: convierte una palabra prohibida del backend (snake_case) al modelo de dominio (camelCase). */
+export function mapBannedWordFromBackend(raw: BannedWordBackendResponse): BannedWord {
+  return {
+    id: raw.id,
+    serverId: raw.server_id,
+    word: raw.word,
+    createdBy: raw.created_by,
+    createdAt: raw.created_at,
+  };
+}
+
+/** Lista las palabras prohibidas de un servidor (requiere MANAGE_MESSAGES o MANAGE_SERVER). */
+export async function getBannedWords(serverId: string): Promise<BannedWord[]> {
+  const raw = await api.get<BannedWordBackendResponse[]>(`/api/v1/servers/${serverId}/banned-words`);
+  return (raw || []).map(mapBannedWordFromBackend);
+}
+
+/** Agrega una palabra o frase a la lista. Rige para los mensajes que se envíen desde ese momento. */
+export async function addBannedWord(serverId: string, word: string): Promise<BannedWord> {
+  const raw = await api.post<BannedWordBackendResponse>(`/api/v1/servers/${serverId}/banned-words`, {
+    word: word.trim(),
+  });
+  return mapBannedWordFromBackend(raw);
+}
+
+/** Quita una palabra de la lista. */
+export async function removeBannedWord(serverId: string, wordId: string): Promise<void> {
+  await api.delete(`/api/v1/servers/${serverId}/banned-words/${encodeURIComponent(wordId)}`);
+}
+
+/** Mensaje para el usuario cuando falla agregar una palabra prohibida. */
+export function addBannedWordErrorMessage(err: unknown): string {
+  return errorMessageFor(
+    err,
+    {
+      400: `La lista puede tener hasta ${BANNED_WORDS_MAX} palabras.`,
+      403: 'Necesitás el permiso "Gestionar mensajes" o "Gestionar servidor" para cambiar la lista.',
+      404: 'El servidor no existe.',
+      409: 'Esa palabra ya está en la lista.',
+      422: `Escribí una palabra o frase válida (hasta ${BANNED_WORD_MAX_LENGTH} caracteres).`,
+    },
+    'No se pudo agregar la palabra.'
+  );
+}
+
+/** Mensaje para el usuario cuando falla quitar una palabra prohibida. */
+export function removeBannedWordErrorMessage(err: unknown): string {
+  return errorMessageFor(
+    err,
+    {
+      403: 'Necesitás el permiso "Gestionar mensajes" o "Gestionar servidor" para cambiar la lista.',
+      404: 'Esa palabra ya no está en la lista.',
+    },
+    'No se pudo quitar la palabra.'
   );
 }

@@ -26,6 +26,10 @@ export const PROBLEM_TYPES = {
   STAFF_ONLY: 'https://discordia.app/problems/staff-only',
   /** El servidor está suspendido por el staff de la plataforma (Server-Roles, 403). */
   SERVER_SUSPENDED: 'https://discordia.app/problems/server-suspended',
+  /** La función es un beneficio de boost y el servidor no tiene el nivel (Server-Roles, 403). */
+  BOOST_LEVEL_REQUIRED: 'https://discordia.app/problems/boost-level-required',
+  /** El servidor no tiene lugares libres para emojis personalizados (Server-Roles, 409). */
+  EMOJI_SLOTS_FULL: 'https://discordia.app/problems/emoji-slots-full',
 } as const;
 
 /**
@@ -62,6 +66,11 @@ export class ApiError extends Error {
   readonly invalidParams?: InvalidParam[];
   readonly correlationId?: string;
   readonly retryAfterSeconds?: number;
+  /**
+   * Campos de extensión del problem (RFC 7807) que no son los estándar: p. ej. `missing` (puntos que faltan para
+   * boostear) o `reason` (por qué se rechazó un pago) en Payments.
+   */
+  readonly extensions: Record<string, unknown>;
 
   constructor(opts: {
     status: number;
@@ -72,6 +81,7 @@ export class ApiError extends Error {
     invalidParams?: InvalidParam[];
     correlationId?: string;
     retryAfterSeconds?: number;
+    extensions?: Record<string, unknown>;
     message?: string;
   }) {
     super(opts.detail || opts.title || opts.message || `Error HTTP ${opts.status}`);
@@ -84,6 +94,7 @@ export class ApiError extends Error {
     this.invalidParams = opts.invalidParams;
     this.correlationId = opts.correlationId;
     this.retryAfterSeconds = opts.retryAfterSeconds;
+    this.extensions = opts.extensions ?? {};
   }
 }
 
@@ -109,11 +120,16 @@ export async function parseErrorResponse(
   let title: string | undefined;
   let detail: string | undefined;
   let invalidParams: InvalidParam[] | undefined;
+  let extensions: Record<string, unknown> | undefined;
 
   if (contentType.includes('json')) {
     try {
       const data = await response.json();
       if (typeof data.code === 'string') code = data.code;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        const standard = new Set(['type', 'title', 'status', 'detail', 'instance', 'code', 'invalid_params', 'errors']);
+        extensions = Object.fromEntries(Object.entries(data).filter(([key]) => !standard.has(key)));
+      }
 
       // Formato 1: RFC 7807 Problem Details (Kong)
       if (data.title || data.type || data.status) {
@@ -161,6 +177,7 @@ export async function parseErrorResponse(
     invalidParams,
     correlationId: correlationId || response.headers.get('x-correlation-id') || undefined,
     retryAfterSeconds: parseRetryAfter(response.headers.get('retry-after')),
+    extensions,
   });
 }
 

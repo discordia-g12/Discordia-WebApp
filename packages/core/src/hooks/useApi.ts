@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { getMyProfile, upsertMyProfile, CreateProfileRequest } from '../api/users';
 import {
   getServers,
+  setVanityInvite,
+  removeVanityInvite,
   getServerMembers,
   createServer,
   CreateServerRequest,
@@ -36,7 +38,19 @@ import {
   CreateRoleRequest,
   UpdateRoleInfoRequest,
 } from '../api/roles';
-import { banMember, getServerBans, kickMember, muteMember, unbanMember, unmuteMember } from '../api/moderation';
+import {
+  addBannedWord,
+  banMember,
+  getBannedWords,
+  getServerBans,
+  kickMember,
+  muteMember,
+  removeBannedWord,
+  unbanMember,
+  unmuteMember,
+} from '../api/moderation';
+import { deleteServerEmoji, getServerEmojis, uploadServerEmoji } from '../api/emojis';
+import type { UploadableFile } from '../api/images';
 import {
   initiateServerTransfer,
   getPendingServerTransfer,
@@ -124,6 +138,64 @@ export function useUnbanMemberMutation(serverId: string) {
     mutationFn: (userId: string) => unbanMember(serverId, userId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['server-bans', serverId] });
+    },
+  });
+}
+
+export function useBannedWordsQuery(serverId: string | null) {
+  const status = useSession((s) => s.status);
+  return useQuery({
+    queryKey: ['banned-words', serverId],
+    queryFn: () => getBannedWords(serverId as string),
+    enabled: status === 'authenticated' && Boolean(serverId),
+  });
+}
+
+export function useAddBannedWordMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (word: string) => addBannedWord(serverId, word),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['banned-words', serverId] });
+    },
+  });
+}
+
+export function useRemoveBannedWordMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (wordId: string) => removeBannedWord(serverId, wordId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['banned-words', serverId] });
+    },
+  });
+}
+
+export function useServerEmojisQuery(serverId: string | null) {
+  const status = useSession((s) => s.status);
+  return useQuery({
+    queryKey: ['server-emojis', serverId],
+    queryFn: () => getServerEmojis(serverId as string),
+    enabled: status === 'authenticated' && Boolean(serverId),
+  });
+}
+
+export function useUploadServerEmojiMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, image }: { name: string; image: UploadableFile }) => uploadServerEmoji(serverId, name, image),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['server-emojis', serverId] });
+    },
+  });
+}
+
+export function useDeleteServerEmojiMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (emojiId: string) => deleteServerEmoji(serverId, emojiId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['server-emojis', serverId] });
     },
   });
 }
@@ -535,3 +607,17 @@ export function useMemberGrowthQuery(
   });
 }
 
+
+/**
+ * Invitación personalizada (nivel 3 de mejoras): `code` la guarda o la reemplaza, null la quita. Recarga los
+ * servidores: el nuevo `vanityInviteCode` viene con el servidor.
+ */
+export function useVanityInviteMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string | null) => (code === null ? removeVanityInvite(serverId) : setVanityInvite(serverId, code)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['servers'] });
+    },
+  });
+}

@@ -436,16 +436,17 @@
   font-size: var(--font-body-small-size);
 }
 
-.emojis img,
-.emojiPlaceholder {
+.emojis img {
   width: var(--space-6);
   height: var(--space-6);
   object-fit: contain;
 }
 
-.emojiPlaceholder {
-  display: block;
-  border: var(--line-hairline) dashed var(--color-line-strong);
+.emojiPreview {
+  width: calc(var(--space-6) * 2);
+  height: calc(var(--space-6) * 2);
+  object-fit: contain;
+  border: var(--line-hairline) solid var(--color-line);
 }
 
 /* ── Mejoras ── */

@@ -79,6 +79,7 @@ export type ConfirmAction =
   | 'block-user'
   | 'remove-friend'
   | 'delete-message'
+  | 'delete-emoji'
   // Backoffice (apps/backoffice usa el mismo ConfirmDialog)
   | 'suspend-user'
   | 'reactivate-user'

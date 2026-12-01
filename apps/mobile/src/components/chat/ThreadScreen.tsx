@@ -8,6 +8,7 @@ import {
   useSendThreadReply,
   useThreadMute,
   useThreadQuery,
+  type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import { ActionLink, IconButton, Skeleton, Text } from '../../ui'
@@ -40,7 +41,7 @@ interface ThreadScreenProps {
   onPressAuthor?: (userId: string) => void
   /** Mantener presionado: las mismas acciones que en el canal (reaccionar, editar, borrar). */
   onLongPressMessage?: (message: Message) => void
-  onToggleReaction?: (messageId: string, emoji: string) => void
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
   /** Mensaje al que se está respondiendo (lo elige el menú del mensaje, en MobileShell). */
   replyingTo?: Message | null
   onCancelReply?: () => void

@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { setApiMock } from '@discordia/core';
+import { configureClient, setApiMock, useSession } from '@discordia/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserSettingsScreen } from '../user/UserSettingsScreen';
 import type { User } from '../../../types';
+import { DEFAULT_PREFERENCES, usePreferences } from '../../../app/preferences';
 
 const user = { id: 'me', username: 'mar', displayName: 'Mar', status: 'online', bio: '' } as unknown as User;
 
@@ -20,6 +21,8 @@ const renderSettings = (props: Partial<Parameters<typeof UserSettingsScreen>[0]>
 describe('UserSettingsScreen (rediseño)', () => {
   afterEach(() => {
     localStorage.removeItem('discordia_theme');
+    localStorage.removeItem('discordia_preferences');
+    usePreferences.setState(DEFAULT_PREFERENCES);
     delete document.documentElement.dataset.theme;
     vi.restoreAllMocks();
   });
@@ -55,10 +58,82 @@ describe('UserSettingsScreen (rediseño)', () => {
     // Deshabilitados por el fieldset (la propiedad .disabled de cada control no lo refleja; :disabled sí)
     expect(within(password).getByRole('button', { name: 'Actualizar contraseña /' }).matches(':disabled')).toBe(true);
     expect(within(password).getByLabelText('contraseña actual').matches(':disabled')).toBe(true);
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
-    const points = screen.getByRole('region', { name: 'Puntos' });
-    expect(within(points).getAllByRole('button', { name: '_comprar' }).every((b) => b.matches(':disabled'))).toBe(true);
+  describe('FACTURA → Puntos (Payments)', () => {
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json' },
+      });
+    let balance = 0;
+    let purchaseResponse: () => Response;
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      balance = 0;
+      purchaseResponse = () => {
+        balance += 500;
+        return json(
+          {
+            purchase: {
+              id: 'p1',
+              status: 'completed',
+              package_id: 'points_500',
+              points: 500,
+              price_cents: 499,
+              currency: 'USD',
+              created_at: '2026-11-29T12:00:00Z',
+              completed_at: '2026-11-29T12:00:01Z',
+            },
+            balance,
+          },
+          201
+        );
+      };
+      fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/points/packages')) {
+          return json({ packages: [{ id: 'points_500', points: 500, price_cents: 499, currency: 'USD' }] });
+        }
+        if (url.includes('/points/purchases') && init?.method === 'POST') return purchaseResponse();
+        if (url.includes('/points/wallet')) return json({ balance, movements: [], next_cursor: null });
+        return json({});
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      configureClient({ baseUrl: 'http://localhost:8000', getToken: async () => 'tok', onAuthFailure: vi.fn(), timeoutMs: 1000 });
+      useSession.setState({ status: 'authenticated' });
+    });
+
+    afterEach(() => useSession.setState({ status: 'bootstrapping' }));
+
+    async function buy() {
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
+      const points = within(screen.getByRole('region', { name: 'Puntos' }));
+      fireEvent.click(await points.findByRole('button', { name: '_comprar' }));
+      fireEvent.change(points.getByLabelText('número de tarjeta'), { target: { value: '4242 4242 4242 4242' } });
+      fireEvent.click(points.getByRole('button', { name: 'Pagar /' }));
+      return points;
+    }
+
+    it('compra un paquete: acredita los puntos y manda Idempotency-Key', async () => {
+      const points = await buy();
+
+      expect(await points.findByText(/Se acreditaron 500 puntos/)).toBeTruthy();
+      const [, init] = fetchMock.mock.calls.find(([url, req]) => String(url).includes('/points/purchases') && req?.method === 'POST')!;
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
+      expect(JSON.parse(String(init?.body))).toEqual({ package_id: 'points_500', card_number: '4242 4242 4242 4242' });
+    });
+
+    it('un pago rechazado no acredita e informa el motivo', async () => {
+      purchaseResponse = () =>
+        json({ type: 'about:blank', title: 'Payment Required', status: 402, code: 'payment_declined', reason: 'card_declined' }, 402);
+
+      const points = await buy();
+
+      expect(await points.findByText(/No se acreditaron puntos: la tarjeta fue rechazada/)).toBeTruthy();
+    });
   });
 
   it('EXPERIENCIA cambia el tema de la app y lo recuerda', () => {
@@ -73,13 +148,50 @@ describe('UserSettingsScreen (rediseño)', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it('NOTIFICACIÓN: interruptores accesibles, deshabilitados hasta que se guarden', () => {
+  it('NOTIFICACIÓN: los interruptores se guardan en este navegador', () => {
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Notificación' }));
 
     const sounds = screen.getByRole('switch', { name: 'Sonidos' });
     expect(sounds.getAttribute('aria-checked')).toBe('true');
-    expect(sounds.matches(':disabled')).toBe(true);
+    expect(sounds.matches(':disabled')).toBe(false);
+    fireEvent.click(sounds);
+
+    expect(screen.getByRole('switch', { name: 'Sonidos' }).getAttribute('aria-checked')).toBe('false');
+    expect(JSON.parse(localStorage.getItem('discordia_preferences') ?? '{}').sounds).toBe(false);
+    expect(within(screen.getByRole('region', { name: 'Notificaciones de la app' })).queryByText('próximamente')).toBeNull();
+  });
+
+  it('NOTIFICACIÓN: sin avisos del sistema en el navegador, el de escritorio queda apagado y explica por qué', () => {
+    renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Notificación' }));
+
+    const desktop = screen.getByRole('switch', { name: 'Notificaciones de escritorio' });
+    expect(desktop.getAttribute('aria-checked')).toBe('false');
+    expect(desktop.matches(':disabled')).toBe(true);
+    expect(screen.getByText(/no muestra avisos del sistema/)).toBeTruthy();
+  });
+
+  it('EXPERIENCIA: el modo compacto y el tamaño de letra se guardan y se aplican', () => {
+    renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Experiencia' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'compacto' }));
+    expect(usePreferences.getState().messageMode).toBe('compact');
+
+    fireEvent.change(screen.getByLabelText(/tamaño del chat/), { target: { value: '18' } });
+    expect(usePreferences.getState().chatFontSize).toBe(18);
+    expect(JSON.parse(localStorage.getItem('discordia_preferences') ?? '{}')).toMatchObject({ messageMode: 'compact', chatFontSize: 18 });
+  });
+
+  it('VOZ: sin acceso a los dispositivos del navegador, queda "El del sistema"', () => {
+    renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Voz' }));
+
+    const mic = screen.getByLabelText('micrófono') as HTMLSelectElement;
+    expect(mic.value).toBe('default');
+    expect(within(mic).getByRole('option', { name: 'El del sistema' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Entrada' })).queryByText('próximamente')).toBeNull();
   });
 
   it('NOTIFICACIÓN: sin Web Push en el navegador, el interruptor de push queda apagado y explica por qué', () => {

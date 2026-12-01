@@ -48,7 +48,10 @@ export interface Reaction {
   emoji: string;
   count: number;
   users: string[];
+  /** Emoji personalizado de un servidor: id, y la imagen (se conserva aunque el emoji se elimine). */
   emojiId?: string;
+  imageUrl?: string;
+  animated?: boolean;
   reacted?: boolean;
   hasReacted?: boolean;
 }
@@ -163,6 +166,53 @@ export interface ServerBan {
   createdAt: string;
 }
 
+/** DTO de una palabra prohibida retornado por Server-Roles-Core-Service */
+export interface BannedWordBackendResponse {
+  id: string;
+  server_id: string;
+  word: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Palabra o frase prohibida de un servidor: los mensajes que la contienen no se publican. */
+export interface BannedWord {
+  id: string;
+  serverId: string;
+  word: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+/** DTO de un emoji personalizado retornado por Server-Roles-Core-Service */
+export interface ServerEmojiBackendResponse {
+  id: string;
+  server_id: string;
+  name: string;
+  image_url: string;
+  animated: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Emoji personalizado de un servidor. */
+export interface ServerEmoji {
+  id: string;
+  serverId: string;
+  name: string;
+  imageUrl: string;
+  /** GIF o WebP animado: usarlo en mensajes y reacciones es beneficio del Plan Premium. */
+  animated: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+/** Los emojis de un servidor y cuántos lugares tiene (según su nivel de mejoras). */
+export interface ServerEmojiList {
+  emojis: ServerEmoji[];
+  limit: number;
+}
+
 export interface ServerOwnershipTransferBackendResponse {
   id: string;
   server_id: string;
@@ -249,6 +299,10 @@ export interface ServerBackendResponse {
   my_permissions?: number;
   /** Suspendido por el staff (ADR-002 de Server-Roles): viene sin canales ni categorías. */
   is_suspended?: boolean;
+  /** Nivel de mejoras (boosts), de 0 a 3. Lo decide Payments; Server-Roles lo guarda y lo devuelve. */
+  boost_level?: number;
+  /** Código de la invitación propia (beneficio del nivel 3), si tiene. */
+  vanity_invite_code?: string | null;
   channels: ChannelBackendResponse[];
   categories?: CategoryBackendResponse[];
 }
@@ -330,7 +384,8 @@ export interface Server {
   unread?: boolean;
   mentions?: number;
   muted?: boolean;
-  vanityUrl?: string;
+  /** Código de la invitación personalizada (nivel 3 de mejoras): se une con /invite/<código>. */
+  vanityInviteCode?: string;
   createdAt?: string;
   /**
    * Suspendido por el staff de la plataforma: sigue en la lista con el cartel "suspended", sin canales, y al abrirlo

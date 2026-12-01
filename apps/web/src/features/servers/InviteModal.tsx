@@ -82,8 +82,39 @@ export function InviteModal({ server, onClose }: InviteModalProps) {
 
   const expirationLabel = EXPIRATION_OPTIONS.find((o) => o.value === generatedWith.expiration)?.label;
 
+  const vanityUrl = server.vanityInviteCode ? `${window.location.origin}/invite/${server.vanityInviteCode}` : null;
+  const [vanityCopied, setVanityCopied] = useState<'ok' | 'error' | null>(null);
+  const copyVanity = async () => {
+    if (!vanityUrl) return;
+    try {
+      await navigator.clipboard.writeText(vanityUrl);
+      setVanityCopied('ok');
+    } catch {
+      setVanityCopied('error');
+    }
+  };
+
   return (
     <Modal title="Invitar" description={`a ${server.name}`} onClose={onClose}>
+      {/* Nivel 3 de mejoras: el enlace propio del servidor, que no vence */}
+      {vanityUrl && (
+        <div className={styles.link}>
+          <label htmlFor="invite-vanity" className={styles.label}>
+            Invitación personalizada
+          </label>
+          <div className={styles.field}>
+            <input id="invite-vanity" readOnly value={vanityUrl} onFocus={(e) => e.currentTarget.select()} />
+            <ActionLink onPress={copyVanity}>copiar</ActionLink>
+          </div>
+          <p className={styles.status} role="status">
+            {vanityCopied === 'ok'
+              ? 'copiado/'
+              : vanityCopied === 'error'
+                ? '/ No se pudo copiar: seleccioná el enlace y copialo a mano.'
+                : '/ No vence ni tiene límite de usos.'}
+          </p>
+        </div>
+      )}
       <div className={styles.link}>
         <label htmlFor="invite-link" className={styles.label}>
           Enlace

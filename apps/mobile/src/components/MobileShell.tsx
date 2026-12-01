@@ -90,6 +90,7 @@ import {
   SUSPENDED_SERVER_MESSAGE,
   SUSPENDED_SERVER_TITLE,
   type MessageAttachment,
+  type CustomReactionEmoji,
 } from '@discordia/core'
 
 /** Lo que se ve en Servidores: la lista de canales, o un canal abierto a pantalla completa. */
@@ -191,6 +192,11 @@ export default function MobileShell() {
   const [targetChannelForAction, setTargetChannelForAction] = useState<Channel | null>(null)
   const [editProfileOpen, setEditProfileOpen] = useState(false)
   const [actionTargetMessage, setActionTargetMessage] = useState<Message | null>(null)
+  // Un mensaje que todavía no confirmó el servidor no tiene acciones (su id es temporal)
+  const openMessageActions = (message: Message) => {
+    if (message.status === 'pending' || message.status === 'failed' || message.id.startsWith('temp-')) return
+    setActionTargetMessage(message)
+  }
   const [editingMessage, setEditingMessage] = useState<Message | null>(null)
   // Lista de fijados del canal abierto
   const [pinnedOpen, setPinnedOpen] = useState(false)
@@ -446,9 +452,9 @@ export default function MobileShell() {
   )
 
   const handleToggleReaction = useCallback(
-    async (channelId: string, messageId: string, emoji: string) => {
+    async (channelId: string, messageId: string, emoji: string, custom?: CustomReactionEmoji) => {
       try {
-        await toggleReaction(channelId, messageId, emoji)
+        await toggleReaction(channelId, messageId, emoji, custom)
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'No se pudo actualizar la reacción'
         showToast(msg, 'error')
@@ -794,6 +800,8 @@ export default function MobileShell() {
           label: 'Ajustes del servidor',
           onSelect: firstSettingsSection ? () => setServerSettings(firstSettingsSection) : undefined,
         },
+        // Cualquier miembro puede ver y dar mejoras (Payments)
+        { label: 'Mejoras del servidor', onSelect: () => setServerSettings('boost'), detail: `nivel ${server.boostLevel}` },
         { label: 'Miembros', onSelect: canOpenSettingsSection('members') ? () => setServerSettings('members') : undefined },
         { label: 'Roles', onSelect: canOpenSettingsSection('roles') ? () => setServerSettings('roles') : undefined },
         { label: 'Crear canal', onSelect: canManageChannels ? () => handleAddChannel(null) : undefined },
@@ -929,8 +937,8 @@ export default function MobileShell() {
               )
             }}
             onPressAuthor={openProfile}
-            onLongPressMessage={setActionTargetMessage}
-            onToggleReaction={(messageId, emoji) => handleToggleReaction(channel.id, messageId, emoji)}
+            onLongPressMessage={openMessageActions}
+            onToggleReaction={(messageId, emoji, custom) => handleToggleReaction(channel.id, messageId, emoji, custom)}
             focusMessageId={focusMessageId}
             onFocusDone={() => setFocusMessageId(null)}
             onOpenThread={openThreadOf}
@@ -965,7 +973,11 @@ export default function MobileShell() {
       <Screen title={server?.name ?? 'Servidores'} tinted scroll={false} leading={server && <ServerIcon server={server} size="md" />}>
         {server ? (
           <>
-            <ServerMenu onInvite={canInvite ? () => setInviteModalOpen(true) : undefined} items={serverMenuItems} />
+            <ServerMenu
+              onInvite={canInvite ? () => setInviteModalOpen(true) : undefined}
+              items={serverMenuItems}
+              badge={server.boostLevel >= 3 ? 'servidor boosteado' : undefined}
+            />
             <ChannelList
               categories={server.categories}
               collapsed={collapsed}
@@ -1035,8 +1047,8 @@ export default function MobileShell() {
               }
               onBack={closeThread}
               onPressAuthor={openProfile}
-              onLongPressMessage={setActionTargetMessage}
-              onToggleReaction={(messageId, emoji) => handleToggleReaction(openThread.channelId, messageId, emoji)}
+              onLongPressMessage={openMessageActions}
+              onToggleReaction={(messageId, emoji, custom) => handleToggleReaction(openThread.channelId, messageId, emoji, custom)}
               replyingTo={replyingTo}
               onCancelReply={cancelReply}
               onReplyMessage={
@@ -1056,7 +1068,7 @@ export default function MobileShell() {
               onOpenChat={setDmUserId}
               onCloseChat={() => setDmUserId(null)}
               onOpenProfile={openProfile}
-              onLongPressMessage={setActionTargetMessage}
+              onLongPressMessage={openMessageActions}
               replyingTo={replyingTo}
               onCancelReply={cancelReply}
               onReplyMessage={startReply}
@@ -1199,10 +1211,11 @@ export default function MobileShell() {
         isAuthor={actionTargetMessage?.authorId === currentUserId}
         canManageMessages={canManageMessages}
         canAddReactions={canAddReactions}
-        onToggleReaction={(messageId, emoji) => {
+        serverId={actionTargetMessage && !isConversationId(actionTargetMessage.channelId) ? server?.id : undefined}
+        onToggleReaction={(messageId, emoji, custom) => {
           const targetChannelId = actionTargetMessage?.channelId ?? channel?.id
           if (targetChannelId) {
-            handleToggleReaction(targetChannelId, messageId, emoji)
+            handleToggleReaction(targetChannelId, messageId, emoji, custom)
           }
         }}
         onEdit={() => {

@@ -27,11 +27,16 @@ import {
   threadSummaryLabel,
   type DmHeaderActionId,
   type DmHeaderLayout,
+  reactionCustomEmoji,
+  type CustomReactionEmoji,
   type MessageMentions,
+  type ServerEmoji,
+  useServerEmojisQuery,
 } from '@discordia/core';
 import type { Channel, Message, MessageAttachment, Role, Status, User } from '../../types';
 import { ActionLink, IconButton, IconMenu, Skeleton, SquareAvatar, transitions } from '../../ui';
 import { showToast } from '../../app/uiStore';
+import { usePreferences } from '../../app/preferences';
 import {
   EMOJI_CATEGORIES,
   QUICK_EMOJIS,
@@ -73,7 +78,7 @@ export interface ChatViewProps {
   /** Callback al despachar un nuevo mensaje de texto o adjunto. */
   onSendMessage?: (content: string, attachment?: MessageAttachment, replyToId?: string) => void;
   /** Callback al alternar una reacción emoji. */
-  onToggleReaction?: (messageId: string, emoji: string) => void;
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void;
   /** Si el usuario actual tiene permiso para reaccionar a mensajes en este canal. */
   canAddReactions?: boolean;
   /** Si el usuario actual puede moderar/eliminar mensajes ajenos en este canal. */
@@ -539,6 +544,7 @@ export function ChatView(props: ChatViewProps) {
                 currentUserId={currentUserId}
                 canManageMessages={props.canManageMessages}
                 canAddReactions={props.canAddReactions ?? true}
+                serverId={props.channel?.serverId}
                 myRoleIds={myRoleIds}
                 names={names}
                 consecutive={false}
@@ -587,6 +593,7 @@ export function ChatView(props: ChatViewProps) {
                     currentUserId={currentUserId}
                     canManageMessages={props.canManageMessages}
                     canAddReactions={props.canAddReactions ?? true}
+                    serverId={props.channel?.serverId}
                     myRoleIds={myRoleIds}
                     names={names}
                     consecutive={consecutive}
@@ -730,6 +737,7 @@ function MessageRow({
   currentUserId,
   canManageMessages,
   canAddReactions = true,
+  serverId,
   myRoleIds,
   names,
   consecutive,
@@ -745,6 +753,8 @@ function MessageRow({
   currentUserId?: string;
   canManageMessages?: boolean;
   canAddReactions?: boolean;
+  /** Servidor del canal: de ahí salen los emojis personalizados para reaccionar. Sin esto (DM), no hay. */
+  serverId?: string;
   myRoleIds?: string[];
   names: MentionNames;
   consecutive: boolean;
@@ -758,6 +768,7 @@ function MessageRow({
   onJumpTo?: (messageId: string) => void;
 }) {
   const reduce = useReducedMotion();
+  const dense = usePreferences((s) => s.messageMode === 'compact');
   const threadSummary =
     onOpenThread && hasThreadReplies(msg) ? (
       <button
@@ -849,6 +860,7 @@ function MessageRow({
       ref={rowRef}
       className={[
         styles.message,
+        dense ? styles.dense : '',
         consecutive ? styles.compact : '',
         mentionsMe ? styles.mentioned : '',
         isReplying ? styles.replying : '',
@@ -863,7 +875,7 @@ function MessageRow({
           <time className={styles.gutterTime}>{formatMessageHour(msg.timestamp)}</time>
         ) : (
           <button type="button" className={styles.avatarButton} onClick={openProfile} aria-label={`Ver perfil de ${author.displayName}`}>
-            <SquareAvatar user={author} size="md" />
+            <SquareAvatar user={author} size={dense ? 'sm' : 'md'} />
           </button>
         )}
       </span>
@@ -933,9 +945,10 @@ function MessageRow({
           <div className={styles.reactions}>
             {msg.reactions.map((r) => {
               const active = r.hasReacted || r.users.includes(currentUserId || '');
+              const custom = reactionCustomEmoji(r);
               return (
                 <button
-                  key={r.emoji}
+                  key={r.emojiId ?? r.emoji}
                   type="button"
                   className={`${styles.reaction} ${active ? styles.reactionActive : ''}`}
                   onClick={() => {
@@ -943,12 +956,17 @@ function MessageRow({
                       showToast('No tenés permiso para agregar reacciones', 'danger');
                       return;
                     }
-                    chat.handleToggleReaction(msg.id, r.emoji);
+                    chat.handleToggleReaction(msg.id, r.emoji, custom);
                   }}
                   aria-pressed={active}
                   aria-label={`${r.emoji} ${r.count}`}
                 >
-                  <span aria-hidden="true">{r.emoji}</span> {r.count}
+                  {custom ? (
+                    <img className={styles.reactionImage} src={custom.imageUrl} alt="" aria-hidden="true" />
+                  ) : (
+                    <span aria-hidden="true">{r.emoji}</span>
+                  )}{' '}
+                  {r.count}
                 </button>
               );
             })}
@@ -1000,7 +1018,11 @@ function MessageRow({
           label="Reacciones"
           onClose={() => chat.setReactionPickerMessageId(null)}
         >
-          <EmojiGrid onPick={(emoji) => chat.handleToggleReaction(msg.id, emoji)} />
+          <EmojiGrid
+            serverId={serverId}
+            onPick={(emoji) => chat.handleToggleReaction(msg.id, emoji)}
+            onPickCustom={(custom) => chat.handleToggleReaction(msg.id, `:${custom.name}:`, custom)}
+          />
         </Popover>
       )}
 
@@ -1374,7 +1396,48 @@ function Composer({
 // Piezas compartidas
 // ==========================================
 
-function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
+/** Emojis personalizados del servidor para reaccionar (la consulta solo corre con el selector abierto). */
+function ServerEmojiGrid({ serverId, onPick }: { serverId: string; onPick: (emoji: CustomReactionEmoji) => void }) {
+  const emojis = useServerEmojisQuery(serverId).data?.emojis ?? [];
+  if (emojis.length === 0) {
+    return <div className={styles.emojiPlaceholder}>Este servidor todavía no tiene emojis personalizados</div>;
+  }
+  return (
+    <div className={styles.emojiGrid}>
+      {emojis.map((emoji) => (
+        <button
+          key={emoji.id}
+          type="button"
+          className={styles.emoji}
+          onClick={() => onPick(toCustomReactionEmoji(emoji))}
+          aria-label={`:${emoji.name}:`}
+          title={`:${emoji.name}:`}
+        >
+          <img className={styles.emojiImage} src={emoji.imageUrl} alt="" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Un emoji del servidor, como lo pide la reacción. */
+function toCustomReactionEmoji(emoji: ServerEmoji): CustomReactionEmoji {
+  return { id: emoji.id, name: emoji.name, imageUrl: emoji.imageUrl, animated: emoji.animated };
+}
+
+/**
+ * Selector de emojis. Con `serverId` y `onPickCustom`, la categoría "Servidor" muestra los emojis personalizados del
+ * servidor; sin ellos (el compositor, o un DM) queda el aviso de que todavía no están.
+ */
+function EmojiGrid({
+  onPick,
+  serverId,
+  onPickCustom,
+}: {
+  onPick: (emoji: string) => void;
+  serverId?: string;
+  onPickCustom?: (emoji: CustomReactionEmoji) => void;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const handleJumpToCategory = (catId: string) => {
@@ -1411,7 +1474,9 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
         {EMOJI_CATEGORIES.map((cat) => (
           <div key={cat.id} data-category={cat.id} className={styles.emojiCategory}>
             <div className={styles.emojiCategoryTitle}>{cat.name}</div>
-            {cat.isPlaceholder ? (
+            {cat.isPlaceholder && onPickCustom && serverId ? (
+              <ServerEmojiGrid serverId={serverId} onPick={onPickCustom} />
+            ) : cat.isPlaceholder ? (
               <div className={styles.emojiPlaceholder}>{cat.description}</div>
             ) : (
               <div className={styles.emojiGrid}>

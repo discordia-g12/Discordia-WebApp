@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Animated, Image, Linking, Pressable, View } from 'react-native'
 import {
   WAVE_EMOJI,
@@ -10,16 +10,19 @@ import {
   isMemberJoin,
   memberJoinText,
   mentionsToText,
+  reactionCustomEmoji,
   replyCountLabel,
   systemMessageUserId,
   threadSummaryLabel,
   waveCount,
+  type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import ReplyQuote from './ReplyQuote'
 import SwipeToReply from './SwipeToReply'
 import { SquareAvatar, Text, distance, useReducedMotion, useRise } from '../../ui'
 import type { Message } from '../../types'
+import { remoteImage } from '../../utils/remoteImage'
 import type { UserDisplay } from '../../hooks/useUserProfiles'
 
 interface MessageItemProps {
@@ -39,7 +42,7 @@ interface MessageItemProps {
   /** Mantener presionado: acciones sobre el mensaje (editar). */
   onLongPress?: () => void
   /** Tocar una reacción para alternarla. */
-  onToggleReaction?: (messageId: string, emoji: string) => void
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
   /** Se acaba de ir a este mensaje (desde los fijados): se marca un momento. */
   highlighted?: boolean
   /** Abre el hilo (el resumen "3 respuestas"). Sin esto, dentro de un hilo, no se muestra. */
@@ -50,6 +53,25 @@ interface MessageItemProps {
   describeUser?: (userId: string) => UserDisplay
   /** Responder a este mensaje: deslizarlo a la derecha (o la acción del lector de pantalla). */
   onReply?: () => void
+}
+
+/**
+ * "enviando/" solo si tarda: un mensaje normal se confirma en una fracción de segundo y el cartel no tiene que
+ * parpadear. Mientras tanto el mensaje ya se ve atenuado (pendiente).
+ */
+const SENDING_LABEL_DELAY_MS = 800
+function SendingLabel() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), SENDING_LABEL_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  if (!visible) return null
+  return (
+    <Text variant="meta" tone="muted" accessibilityLiveRegion="polite">
+      enviando/
+    </Text>
+  )
 }
 
 /**
@@ -150,8 +172,11 @@ function MessageItem({
       }
     : { disabled: true }
 
-  // Uno que todavía no confirmó el servidor (id temporal) no se puede citar
-  const reply = onReply && !pending && !failed && !message.id.startsWith('temp-') ? onReply : undefined
+  // Uno que todavía no confirmó el servidor (pendiente, fallido o con id temporal) no admite ninguna acción:
+  // editar, borrar, responder, reaccionar o abrir un hilo apuntan a un id que el servidor no conoce
+  const unsent = pending || failed || message.id.startsWith('temp-')
+  const reply = onReply && !unsent ? onReply : undefined
+  const longPress = unsent ? undefined : onLongPress
 
   const row = (
     <Animated.View style={[styles.row, grouped && styles.grouped, pending && styles.pending, highlighted && styles.highlighted, enter]}>
@@ -164,7 +189,7 @@ function MessageItem({
       </View>
       <Pressable
         style={styles.body}
-        onLongPress={onLongPress}
+        onLongPress={longPress}
         delayLongPress={250}
         // Con lector de pantalla no se puede deslizar: responder queda como acción del mensaje
         accessibilityActions={reply ? [{ name: 'reply', label: 'Responder' }] : undefined}
@@ -221,7 +246,7 @@ function MessageItem({
                 accessibilityLabel={`Ver imagen ${att.name}`}
               >
                 <Image
-                  source={{ uri: att.url }}
+                  source={remoteImage(att.url)}
                   style={styles.attachmentImage}
                   resizeMode="cover"
                   accessibilityLabel={att.name}
@@ -246,28 +271,39 @@ function MessageItem({
             </Pressable>
           );
         })}
-        {(pending || failed) && (
-          <Text variant="meta" tone={failed ? 'default' : 'muted'} bold={failed} accessibilityLiveRegion="polite">
-            {failed ? '/ no se envió' : 'enviando/'}
+        {failed && (
+          <Text variant="meta" bold accessibilityLiveRegion="polite">
+            / no se envió
           </Text>
         )}
+        {pending && !failed && <SendingLabel />}
         {!!message.reactions?.length && (
           <View style={styles.reactions}>
             {message.reactions.map(r => {
               const hasReacted = Boolean(
                 r.reacted || r.hasReacted || (currentUserId && r.users?.includes(currentUserId))
               )
+              const custom = reactionCustomEmoji(r)
               return (
                 <Pressable
-                  key={r.emoji}
+                  key={r.emojiId ?? r.emoji}
                   style={[styles.reaction, hasReacted && styles.reactionMine]}
-                  onPress={() => onToggleReaction?.(message.id, r.emoji)}
+                  onPress={unsent ? undefined : () => onToggleReaction?.(message.id, r.emoji, custom)}
                   accessibilityRole="button"
                   accessibilityLabel={`${r.emoji} ${r.count}`}
                 >
-                  <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
-                    {r.emoji} {r.count}
-                  </Text>
+                  {custom ? (
+                    <View style={styles.reactionContent}>
+                      <Image source={remoteImage(custom.imageUrl)} style={styles.reactionImage} accessibilityIgnoresInvertColors />
+                      <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
+                        {r.count}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
+                      {r.emoji} {r.count}
+                    </Text>
+                  )}
                 </Pressable>
               )
             })}
@@ -376,6 +412,8 @@ const useStyles = makeStyles(t => ({
   threadCount: { color: t.colors.accent },
   threadLast: { flexShrink: 1 },
   // Reacciones en cajas de línea fina; la propia, invertida
+  reactionContent: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  reactionImage: { width: 18, height: 18 },
   reaction: { paddingHorizontal: t.space[2], paddingVertical: 2, borderWidth: t.lines.hairline, borderColor: t.colors.lineStrong },
   reactionMine: { backgroundColor: t.colors.inverseBackground, borderColor: t.colors.inverseBackground },
 }))

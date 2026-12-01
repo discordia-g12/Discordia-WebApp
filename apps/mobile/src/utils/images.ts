@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { imageFileError, type UploadableFile } from '@discordia/core'
+import { emojiFileError, imageFileError, type UploadableFile } from '@discordia/core'
 
 /** Imagen elegida de la galería, lista para la vista previa (uri) y para subir (toUploadFile). */
 export interface PickedImage {
@@ -13,8 +13,14 @@ export interface PickedImage {
 
 export type PickResult = { image: PickedImage } | { error: string } | null
 
-const MIME_BY_EXTENSION: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
-const EXTENSION_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+}
+const EXTENSION_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
 
 /**
  * Abre la galería para elegir una imagen cuadrada (avatar o ícono de servidor) y revisa formato y tamaño
@@ -25,6 +31,24 @@ export function pickSquareImage(defaultName: string): Promise<PickResult> {
 }
 
 /**
+ * Ícono de un servidor. Con el nivel 1 de mejoras puede ser animado (GIF): ahí se elige sin recortar y sin
+ * comprimir, porque en Android el recorte o `quality` < 1 dejan solo el primer cuadro (docs de expo-image-picker
+ * v58), y en iOS se pide el archivo tal cual (`Current`). Server-Roles lo recorta al centro en 256 px.
+ */
+export function pickServerIconImage(defaultName: string, { allowAnimated }: { allowAnimated: boolean }): Promise<PickResult> {
+  if (!allowAnimated) return pickSquareImage(defaultName)
+  return pickImage(
+    defaultName,
+    {},
+    {
+      quality: 1,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    },
+    file => imageFileError(file, { allowAnimated: true })
+  )
+}
+
+/**
  * Lo mismo para un banner 16:9. El recorte con proporción solo existe en Android: en iOS el recorte del
  * selector es siempre cuadrado, así que ahí (y en la web) se sube entera y Server-Roles la recorta al centro.
  */
@@ -32,9 +56,27 @@ export function pickBannerImage(defaultName: string): Promise<PickResult> {
   return pickImage(defaultName, Platform.OS === 'android' ? { allowsEditing: true, aspect: [16, 9] } : {})
 }
 
+/**
+ * Emoji personalizado de un servidor: PNG, WebP o GIF, sin recortar ni comprimir (si no, en Android un GIF
+ * queda en su primer cuadro, igual que el ícono animado). Server-Roles lo deja en 128×128 con fondo transparente.
+ */
+export function pickEmojiImage(defaultName: string): Promise<PickResult> {
+  return pickImage(
+    defaultName,
+    {},
+    {
+      quality: 1,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    },
+    emojiFileError
+  )
+}
+
 async function pickImage(
   defaultName: string,
-  crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>
+  crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>,
+  extra: Pick<ImagePicker.ImagePickerOptions, 'quality' | 'preferredAssetRepresentationMode'> = { quality: 0.8 },
+  validate: (file: { type?: string; size: number }) => string | null = file => imageFileError(file)
 ): Promise<PickResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
   if (!permission.granted) return { error: 'Necesitamos acceso a tus fotos para elegir una imagen.' }
@@ -42,7 +84,7 @@ async function pickImage(
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     ...crop,
-    quality: 0.8,
+    ...extra,
   })
   if (result.canceled) return null
 
@@ -51,7 +93,7 @@ async function pickImage(
   // Un HEIC de iPhone no pasa: el backend solo acepta JPEG, PNG o WebP
   const extension = (asset.fileName || asset.uri).split('?')[0].split('.').pop()?.toLowerCase() ?? ''
   const mimeType = asset.mimeType || MIME_BY_EXTENSION[extension] || ''
-  const error = imageFileError({ type: mimeType, size: asset.fileSize ?? 0 })
+  const error = validate({ type: mimeType, size: asset.fileSize ?? 0 })
   if (error) return { error }
 
   return {

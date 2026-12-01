@@ -1,12 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   BAN_REASON_MAX_LENGTH,
+  BANNED_WORD_MAX_LENGTH,
+  EMOJI_NAME_MAX_LENGTH,
+  EMOJI_UPLOAD_ACCEPT,
+  ANIMATED_IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_ACCEPT,
   MUTE_DURATIONS,
   PERMISSION_BITS,
   SERVER_DESCRIPTION_MAX_LENGTH,
   SERVER_NAME_MAX_LENGTH,
+  canInServer,
   canSeeSettingsSection,
   errorMessageFor,
   memberActionsIn,
@@ -20,12 +25,15 @@ import {
   useCreateChannelMutation,
   useDeleteCategoryMutation,
   useDeleteChannelMutation,
+  useServerBoostQuery,
 } from '@discordia/core';
-import type { MemberActions, OverrideState } from '@discordia/core';
+import type { MemberActions, OverrideState, ServerEmoji } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
 import { ActionLink, BlockButton, ConfirmDialog, EmptyState, ServerIcon, ServerStrip, Skeleton, SquareAvatar, UnderlineInput } from '../../../ui';
 import { useServerMembersAdmin } from '../../moderation/useServerMembersAdmin';
 import { useServerBansAdmin } from '../../moderation/useServerBansAdmin';
+import { useBannedWordsAdmin } from '../../moderation/useBannedWordsAdmin';
+import { useServerEmojisAdmin } from '../../moderation/useServerEmojisAdmin';
 import { Choice, Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, type SettingsSection } from '../SettingsScreen';
 import type { ServerSettingsProps } from './useServerSettingsState';
 import { PERMISSION_CATEGORIES, PRESET_ROLE_COLORS } from './shared';
@@ -34,6 +42,8 @@ import { showToast, useUIStore } from '../../../app/uiStore';
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart';
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics';
 import { AuditLogViewer } from './audit';
+import { BoostCells } from './BoostCells';
+import { VanityInviteCell } from './VanityInviteCell';
 import styles from './ServerSettingsScreen.module.css';
 
 type Section = 'overview' | 'roles' | 'members' | 'bans' | 'channels' | 'moderation' | 'notifications' | 'emojis' | 'boost';
@@ -47,7 +57,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'moderation', label: 'Moderación', items: ['Filtros', 'Palabras bloqueadas', 'Registro de auditoría'] },
   { id: 'notifications', label: 'Notificación', items: ['Frecuencia', 'Silenciar servidor'] },
   { id: 'emojis', label: 'Emojis', items: ['Emojis del servidor'] },
-  { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas'] },
+  { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas', 'Invitación personalizada'] },
 ];
 
 export interface ServerSettingsScreenProps extends ServerSettingsProps {
@@ -62,7 +72,7 @@ export interface ServerSettingsScreenProps extends ServerSettingsProps {
  * Ajustes del servidor del rediseño, sobre SettingsScreen (mismo esqueleto que los de usuario,
  * sección 3 de docs/TODO-REDISENO.md). Roles, miembros (con expulsar y silenciar), baneos y canales van
  * contra el backend (hooks de core), igual que la identidad del servidor (ícono, banner, nombre y descripción).
- * Lo que el backend todavía no guarda (moderación, emojis, mejoras) se muestra deshabilitado
+ * Lo que el backend todavía no guarda (moderación) se muestra deshabilitado
  * con "próximamente". RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
  */
 export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, ...props }: ServerSettingsScreenProps) {
@@ -113,8 +123,8 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
       {section === 'channels' && props.server && <ChannelsSection server={props.server} />}
       {section === 'moderation' && <ModerationSection s={s} />}
       {section === 'notifications' && <NotificationsSection serverId={s.serverState.id} />}
-      {section === 'emojis' && <EmojisSection s={s} />}
-      {section === 'boost' && <BoostSection s={s} />}
+      {section === 'emojis' && <EmojisSection serverId={s.serverState.id} />}
+      {section === 'boost' && <BoostSection s={s} server={server} />}
     </SettingsScreen>
   );
 }
@@ -146,6 +156,10 @@ function FileAction({
 // ==========================================
 
 function OverviewSection({ s }: { s: ServerSettingsState }) {
+  const boostInfo = useServerBoostQuery(s.serverState.id);
+  // Beneficios de las mejoras: ícono animado (nivel 1) y banner (nivel 2). El backend los vuelve a verificar
+  const animatedIcon = s.serverState.boostLevel >= 1;
+  const bannerUnlocked = s.serverState.boostLevel >= 2;
   const channels = s.categories.reduce((n, c) => n + c.channels.length, 0);
   return (
     <>
@@ -155,7 +169,7 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <ServerIcon server={{ name: s.serverName, iconUrl: s.serverIcon }} size="lg" label={s.serverName} />
           <FileAction
             label={s.iconBusy ? 'subiendo…' : 'cambiar ícono'}
-            accept={IMAGE_UPLOAD_ACCEPT}
+            accept={animatedIcon ? ANIMATED_IMAGE_UPLOAD_ACCEPT : IMAGE_UPLOAD_ACCEPT}
             onChange={s.handleIconUpload}
             disabled={s.iconBusy}
             describedBy="server-icon-message"
@@ -170,7 +184,8 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <Feedback tone="error">/ {s.iconError}</Feedback>
         ) : (
           <p id="server-icon-message" className={styles.meta}>
-            / JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro.
+            / {animatedIcon ? 'JPEG, PNG, WebP o GIF animado' : 'JPEG, PNG o WebP'}, hasta 5 MB. Se guarda al elegirlo y se
+            recorta al centro.{!animatedIcon && ' Con el nivel 1 de mejoras, el ícono puede ser animado.'}
           </p>
         )}
       </SettingsCell>
@@ -189,13 +204,15 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <div inert className={styles.stripPreview}>
             <ServerStrip server={{ name: s.serverName, iconUrl: s.serverIcon, banner: s.serverBanner }} />
           </div>
-          <FileAction
-            label={s.bannerBusy ? 'subiendo…' : 'cambiar banner'}
-            accept={IMAGE_UPLOAD_ACCEPT}
-            onChange={s.handleBannerUpload}
-            disabled={s.bannerBusy}
-            describedBy="server-banner-message"
-          />
+          {bannerUnlocked && (
+            <FileAction
+              label={s.bannerBusy ? 'subiendo…' : 'cambiar banner'}
+              accept={IMAGE_UPLOAD_ACCEPT}
+              onChange={s.handleBannerUpload}
+              disabled={s.bannerBusy}
+              describedBy="server-banner-message"
+            />
+          )}
           {s.serverBanner && (
             <ActionLink onPress={s.handleRemoveBanner} disabled={s.bannerBusy}>
               quitar banner
@@ -206,7 +223,10 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           <Feedback tone="error">/ {s.bannerError}</Feedback>
         ) : (
           <p id="server-banner-message" className={styles.meta}>
-            / JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.
+            /{' '}
+            {bannerUnlocked
+              ? 'JPEG, PNG o WebP, hasta 5 MB. Se guarda al elegirlo y se recorta al centro en 16:9.'
+              : 'El banner es un beneficio del nivel 2 de mejoras (sección Mejoras).'}
           </p>
         )}
       </SettingsCell>
@@ -258,7 +278,7 @@ function OverviewSection({ s }: { s: ServerSettingsState }) {
           </div>
           <div>
             <dt>mejoras</dt>
-            <dd>{s.serverState.boostCount}</dd>
+            <dd>{boostInfo.data?.activeBoosts ?? '—'}</dd>
           </div>
         </dl>
       </SettingsCell>
@@ -1077,18 +1097,80 @@ function ModerationSection({ s }: { s: ServerSettingsState }) {
           </SettingsRow>
         ))}
       </SettingsCell>
-      <SettingsCell title="Palabras bloqueadas" soon>
-        <UnderlineInput
-          label="palabras y frases"
-          value={s.blockedWords}
-          onChange={(e) => s.setBlockedWords(e.target.value)}
-          hint="separadas por comas; los mensajes que las tengan no se publican"
-        />
-      </SettingsCell>
+      <BannedWordsCell serverId={s.serverState.id} />
       <SettingsCell title="Registro de auditoría" wide>
         <AuditLogViewer serverId={s.serverState.id} />
       </SettingsCell>
     </>
+  );
+}
+
+/**
+ * Palabras y frases prohibidas del servidor: los mensajes que las contienen no se publican y el autor ve el motivo.
+ * Rige para los mensajes que se envíen desde que se guarda el cambio.
+ */
+function BannedWordsCell({ serverId }: { serverId: string }) {
+  const w = useBannedWordsAdmin(serverId);
+  const busy = w.addMutation.isPending || w.removeMutation.isPending;
+  return (
+    <SettingsCell title={`Palabras bloqueadas${w.wordsQuery.data ? ` — ${w.words.length}` : ''}`} wide>
+      <form
+        className={styles.form}
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void w.handleAdd();
+        }}
+      >
+        <UnderlineInput
+          label="agregar palabra o frase"
+          value={w.draft}
+          maxLength={BANNED_WORD_MAX_LENGTH}
+          onChange={(e) => w.setDraft(e.target.value)}
+          hint="los mensajes que la tengan no se publican; no distingue mayúsculas ni acentos"
+        />
+        <BlockButton type="submit" loading={w.addMutation.isPending} disabled={!w.draft.trim() || busy}>
+          Agregar
+        </BlockButton>
+      </form>
+      {w.error && <Feedback tone="error">/ {w.error}</Feedback>}
+      {w.wordsQuery.isLoading && <Skeleton lines={3} label="Cargando palabras bloqueadas" />}
+      {w.wordsQuery.isError &&
+        (w.isForbidden ? (
+          <EmptyState title="sin permiso" hint='necesitás el permiso "Gestionar mensajes" o "Gestionar servidor" para ver y cambiar la lista' />
+        ) : (
+          <Feedback tone="error">
+            / No se pudo cargar la lista. <ActionLink onPress={() => w.wordsQuery.refetch()}>reintentar</ActionLink>
+          </Feedback>
+        ))}
+      {w.wordsQuery.isSuccess && (
+        <>
+          {w.words.length > 5 && (
+            <UnderlineInput label="buscar palabras" value={w.search} onChange={(e) => w.setSearch(e.target.value)} />
+          )}
+          <div className={styles.list}>
+            {w.filteredWords.length === 0 && (
+              <EmptyState
+                title={w.search.trim() ? 'sin resultados' : 'no hay palabras bloqueadas'}
+                hint={w.search.trim() ? 'ninguna palabra de la lista coincide' : 'las palabras que agregues aparecerán aquí'}
+              />
+            )}
+            {w.filteredWords.map((item) => (
+              <div key={item.id} className={styles.memberMain}>
+                <p className={styles.memberName}>
+                  <strong>{item.word}</strong>
+                  <span className={styles.meta}> · {new Date(item.createdAt).toLocaleDateString('es-AR')}</span>
+                </p>
+                <span className={styles.links}>
+                  <ActionLink onPress={() => w.handleRemove(item)} disabled={busy}>
+                    quitar
+                  </ActionLink>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </SettingsCell>
   );
 }
 
@@ -1143,24 +1225,118 @@ function NotificationsSection({ serverId }: { serverId: string }) {
 // EMOJIS
 // ==========================================
 
-function EmojisSection({ s }: { s: ServerSettingsState }) {
+/**
+ * Emojis personalizados del servidor: se cargan (PNG, WebP o GIF de hasta 5 MB, con un nombre) y se eliminan.
+ * Hay un cupo según el nivel de mejoras. Al eliminar, el emoji deja de poder usarse en mensajes nuevos y los
+ * que ya lo usan no cambian (Server-Roles).
+ */
+function EmojisSection({ serverId }: { serverId: string }) {
+  const e = useServerEmojisAdmin(serverId);
+  const [toDelete, setToDelete] = useState<ServerEmoji | null>(null);
+  const busy = e.uploadMutation.isPending || e.deleteMutation.isPending;
+  const previewUri = e.candidate?.previewUri;
+
+  // La vista previa es un object URL: se libera al cambiar de imagen o al salir
+  useEffect(() => {
+    return () => {
+      if (previewUri) URL.revokeObjectURL(previewUri);
+    };
+  }, [previewUri]);
+
+  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Permite volver a elegir el mismo archivo
+    event.target.value = '';
+    if (!file) return;
+    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file) });
+  };
+
+  const counter = e.emojisQuery.isSuccess ? ` — ${e.emojis.length} / ${e.limit}` : '';
   return (
-    <SettingsCell title={`Emojis del servidor — ${s.customEmojis.length}`} wide soon>
-      <FileAction label="subir emoji" accept="image/*" onChange={s.handleEmojiUpload} />
-      {s.customEmojis.length === 0 ? (
-        <EmptyState title="sin emojis" hint="subí una imagen chica para usarla como emoji" />
+    <SettingsCell title={`Emojis del servidor${counter}`} wide>
+      {e.isForbidden ? (
+        <EmptyState title="sin permiso" hint="solo los miembros del servidor pueden ver sus emojis" />
       ) : (
-        <ul className={styles.emojis}>
-          {s.customEmojis.map((emoji) => (
-            <li key={emoji.id}>
-              {emoji.url ? <img src={emoji.url} alt="" /> : <span className={styles.emojiPlaceholder} aria-hidden="true" />}
-              <span>:{emoji.name}:</span>
-              <ActionLink onPress={() => s.setCustomEmojis(s.customEmojis.filter((e) => e.id !== emoji.id))} aria-label={`Eliminar ${emoji.name}`}>
-                eliminar
-              </ActionLink>
-            </li>
-          ))}
-        </ul>
+        <>
+          <form
+            className={styles.form}
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              void e.handleUpload();
+            }}
+          >
+            <div className={styles.iconRow}>
+              {previewUri && <img className={styles.emojiPreview} src={previewUri} alt="Vista previa del emoji" />}
+              <FileAction
+                label={previewUri ? 'cambiar imagen' : 'elegir imagen'}
+                accept={EMOJI_UPLOAD_ACCEPT}
+                onChange={handleFile}
+                disabled={busy || e.isFull}
+                describedBy="emoji-upload-message"
+              />
+              {e.candidate && (
+                <ActionLink onPress={e.clearCandidate} disabled={busy}>
+                  cancelar
+                </ActionLink>
+              )}
+            </div>
+            {e.candidate && (
+              <>
+                <UnderlineInput
+                  label="nombre del emoji"
+                  value={e.name}
+                  maxLength={EMOJI_NAME_MAX_LENGTH}
+                  onChange={(event) => e.setName(event.target.value)}
+                  hint={e.nameError ?? 'letras, números y guiones bajos; se usa así: :nombre:'}
+                />
+                <BlockButton type="submit" loading={e.uploadMutation.isPending} disabled={!e.canUpload || busy}>
+                  Subir emoji
+                </BlockButton>
+              </>
+            )}
+            <p id="emoji-upload-message" className={styles.meta}>
+              {e.isFull
+                ? '/ No quedan lugares: eliminá un emoji o subí el nivel de mejoras del servidor.'
+                : '/ PNG, WebP o GIF de hasta 5 MB. Se guarda a 128×128 px; el GIF conserva su animación.'}
+            </p>
+          </form>
+          {e.error && <Feedback tone="error">/ {e.error}</Feedback>}
+          {e.emojisQuery.isLoading && <Skeleton lines={3} label="Cargando emojis" />}
+          {e.emojisQuery.isError && (
+            <Feedback tone="error">
+              / No se pudieron cargar los emojis. <ActionLink onPress={() => e.emojisQuery.refetch()}>reintentar</ActionLink>
+            </Feedback>
+          )}
+          {e.emojisQuery.isSuccess &&
+            (e.emojis.length === 0 ? (
+              <EmptyState title="sin emojis" hint="elegí una imagen para crear el primero" />
+            ) : (
+              <ul className={styles.emojis}>
+                {e.emojis.map((emoji) => (
+                  <li key={emoji.id}>
+                    <img src={emoji.imageUrl} alt="" />
+                    <span>
+                      :{emoji.name}:{emoji.animated ? <span className={styles.meta}> · animado</span> : null}
+                    </span>
+                    <ActionLink onPress={() => setToDelete(emoji)} disabled={busy} aria-label={`Eliminar ${emoji.name}`}>
+                      eliminar
+                    </ActionLink>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </>
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          action="delete-emoji"
+          targetName={toDelete.name}
+          onConfirm={async () => {
+            await e.handleDelete(toDelete);
+            setToDelete(null);
+          }}
+          onCancel={() => setToDelete(null)}
+        />
       )}
     </SettingsCell>
   );
@@ -1170,45 +1346,18 @@ function EmojisSection({ s }: { s: ServerSettingsState }) {
 // MEJORAS
 // ==========================================
 
-const BOOST_LEVELS = [
-  { level: 1, boosts: 2, perks: ['+50 emojis', 'audio de 128 kbps', 'fondo propio para las invitaciones'] },
-  { level: 2, boosts: 4, perks: ['+100 emojis', 'audio de 256 kbps', 'archivos de 50 MB para todos', 'transmisiones en 1080p a 60 FPS'] },
-  { level: 3, boosts: 7, perks: ['+150 emojis', 'audio de 384 kbps', 'archivos de 100 MB', 'dirección propia del servidor'] },
-];
 
-function BoostSection({ s }: { s: ServerSettingsState }) {
-  const { boostLevel, boostCount } = s.serverState;
+function BoostSection({ s, server }: { s: ServerSettingsState; server: Server }) {
   return (
     <>
-      <SettingsCell title="Nivel" soon>
-        <p className={styles.bigNumber}>
-          {boostLevel}
-          <span className={styles.bigUnit}> nivel · {boostCount} mejoras</span>
-        </p>
-        <div className={styles.meter} role="meter" aria-label="Mejoras para el nivel 3" aria-valuemin={0} aria-valuemax={7} aria-valuenow={boostCount}>
-          <span className={styles.meterFill} style={{ transform: `scaleX(${Math.min(1, boostCount / 7)})` }} />
-        </div>
-        <p className={styles.meta}>/ tenés {s.userPoints.toLocaleString('es-AR')} puntos; cada mejora cuesta 500.</p>
-        <span className={styles.links}>
-          <BlockButton onPress={s.handleBoostServer}>Mejorar (500 puntos)</BlockButton>
-          {s.userBoostedCount > 0 && <ActionLink onPress={s.handleRetractBoost}>retirar mejora</ActionLink>}
-        </span>
-      </SettingsCell>
-
-      <SettingsCell title="Ventajas" soon>
-        {BOOST_LEVELS.map((lvl) => (
-          <div key={lvl.level} className={boostLevel >= lvl.level ? undefined : styles.locked}>
-            <p className={styles.fieldLabel}>
-              Nivel {lvl.level} / {lvl.boosts} mejoras {boostLevel >= lvl.level && '· desbloqueado'}
-            </p>
-            <ul className={styles.perks}>
-              {lvl.perks.map((p) => (
-                <li key={p}>/ {p}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </SettingsCell>
+      <BoostCells serverId={s.serverState.id} />
+      {/* El nivel que aplicó Server-Roles: es quien valida la invitación (puede ir unos segundos atrás de Payments) */}
+      <VanityInviteCell
+        serverId={s.serverState.id}
+        level={server.boostLevel ?? 0}
+        code={server.vanityInviteCode}
+        canManage={canInServer(server, s.user.id, 'MANAGE_SERVER')}
+      />
     </>
   );
 }
