@@ -4,6 +4,9 @@ import { isConversationId } from '../api/conversations';
 import type { MessageAttachment, MessageBackendPayload, ThreadSummary } from '../types';
 
 // Mismo backoff que la presencia de voz: 1 s, 2 s, 4 s… hasta 15 s entre intentos
+/** Código con el que Chat Engine rechaza un mensaje con palabras prohibidas del servidor (403). */
+export const MESSAGE_BLOCKED_CODE = 'MESSAGE_BLOCKED';
+
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
@@ -189,8 +192,12 @@ export function openChatSocket(
 
         if (data.error) {
           // Un 403 al enviar es que ya no puede escribir (por si el aviso de permisos no llegó). En un DM
-          // solo rechaza ese mensaje: el bloqueo se revisa en cada envío y la interfaz no dice "silenciado"
-          if (data.status === 403 && !isConversationId(channelId)) handlers.onPermissionsChange?.(false);
+          // solo rechaza ese mensaje: el bloqueo se revisa en cada envío y la interfaz no dice "silenciado".
+          // Un mensaje con palabras prohibidas (MESSAGE_BLOCKED) tampoco: se rechaza ese mensaje, pero el
+          // usuario sigue pudiendo escribir y el motivo le llega por onError
+          if (data.status === 403 && data.code !== MESSAGE_BLOCKED_CODE && !isConversationId(channelId)) {
+            handlers.onPermissionsChange?.(false);
+          }
           if (handlers.onError) handlers.onError(String(data.error));
           else console.error('[WS] Server Error:', data.error);
           return;
