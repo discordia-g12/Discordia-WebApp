@@ -48,7 +48,10 @@ export interface Reaction {
   emoji: string;
   count: number;
   users: string[];
+  /** Emoji personalizado de un servidor: id, y la imagen (se conserva aunque el emoji se elimine). */
   emojiId?: string;
+  imageUrl?: string;
+  animated?: boolean;
   reacted?: boolean;
   hasReacted?: boolean;
 }

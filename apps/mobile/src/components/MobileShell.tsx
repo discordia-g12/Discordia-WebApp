@@ -90,6 +90,7 @@ import {
   SUSPENDED_SERVER_MESSAGE,
   SUSPENDED_SERVER_TITLE,
   type MessageAttachment,
+  type CustomReactionEmoji,
 } from '@discordia/core'
 
 /** Lo que se ve en Servidores: la lista de canales, o un canal abierto a pantalla completa. */
@@ -451,9 +452,9 @@ export default function MobileShell() {
   )
 
   const handleToggleReaction = useCallback(
-    async (channelId: string, messageId: string, emoji: string) => {
+    async (channelId: string, messageId: string, emoji: string, custom?: CustomReactionEmoji) => {
       try {
-        await toggleReaction(channelId, messageId, emoji)
+        await toggleReaction(channelId, messageId, emoji, custom)
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'No se pudo actualizar la reacción'
         showToast(msg, 'error')
@@ -937,7 +938,7 @@ export default function MobileShell() {
             }}
             onPressAuthor={openProfile}
             onLongPressMessage={openMessageActions}
-            onToggleReaction={(messageId, emoji) => handleToggleReaction(channel.id, messageId, emoji)}
+            onToggleReaction={(messageId, emoji, custom) => handleToggleReaction(channel.id, messageId, emoji, custom)}
             focusMessageId={focusMessageId}
             onFocusDone={() => setFocusMessageId(null)}
             onOpenThread={openThreadOf}
@@ -1047,7 +1048,7 @@ export default function MobileShell() {
               onBack={closeThread}
               onPressAuthor={openProfile}
               onLongPressMessage={openMessageActions}
-              onToggleReaction={(messageId, emoji) => handleToggleReaction(openThread.channelId, messageId, emoji)}
+              onToggleReaction={(messageId, emoji, custom) => handleToggleReaction(openThread.channelId, messageId, emoji, custom)}
               replyingTo={replyingTo}
               onCancelReply={cancelReply}
               onReplyMessage={
@@ -1210,10 +1211,11 @@ export default function MobileShell() {
         isAuthor={actionTargetMessage?.authorId === currentUserId}
         canManageMessages={canManageMessages}
         canAddReactions={canAddReactions}
-        onToggleReaction={(messageId, emoji) => {
+        serverId={actionTargetMessage && !isConversationId(actionTargetMessage.channelId) ? server?.id : undefined}
+        onToggleReaction={(messageId, emoji, custom) => {
           const targetChannelId = actionTargetMessage?.channelId ?? channel?.id
           if (targetChannelId) {
-            handleToggleReaction(targetChannelId, messageId, emoji)
+            handleToggleReaction(targetChannelId, messageId, emoji, custom)
           }
         }}
         onEdit={() => {

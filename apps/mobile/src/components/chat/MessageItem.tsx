@@ -10,10 +10,12 @@ import {
   isMemberJoin,
   memberJoinText,
   mentionsToText,
+  reactionCustomEmoji,
   replyCountLabel,
   systemMessageUserId,
   threadSummaryLabel,
   waveCount,
+  type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import ReplyQuote from './ReplyQuote'
@@ -40,7 +42,7 @@ interface MessageItemProps {
   /** Mantener presionado: acciones sobre el mensaje (editar). */
   onLongPress?: () => void
   /** Tocar una reacción para alternarla. */
-  onToggleReaction?: (messageId: string, emoji: string) => void
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
   /** Se acaba de ir a este mensaje (desde los fijados): se marca un momento. */
   highlighted?: boolean
   /** Abre el hilo (el resumen "3 respuestas"). Sin esto, dentro de un hilo, no se muestra. */
@@ -281,17 +283,27 @@ function MessageItem({
               const hasReacted = Boolean(
                 r.reacted || r.hasReacted || (currentUserId && r.users?.includes(currentUserId))
               )
+              const custom = reactionCustomEmoji(r)
               return (
                 <Pressable
-                  key={r.emoji}
+                  key={r.emojiId ?? r.emoji}
                   style={[styles.reaction, hasReacted && styles.reactionMine]}
-                  onPress={unsent ? undefined : () => onToggleReaction?.(message.id, r.emoji)}
+                  onPress={unsent ? undefined : () => onToggleReaction?.(message.id, r.emoji, custom)}
                   accessibilityRole="button"
                   accessibilityLabel={`${r.emoji} ${r.count}`}
                 >
-                  <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
-                    {r.emoji} {r.count}
-                  </Text>
+                  {custom ? (
+                    <View style={styles.reactionContent}>
+                      <Image source={remoteImage(custom.imageUrl)} style={styles.reactionImage} accessibilityIgnoresInvertColors />
+                      <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
+                        {r.count}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text variant="meta" tone={hasReacted ? 'inverse' : 'default'}>
+                      {r.emoji} {r.count}
+                    </Text>
+                  )}
                 </Pressable>
               )
             })}
@@ -400,6 +412,8 @@ const useStyles = makeStyles(t => ({
   threadCount: { color: t.colors.accent },
   threadLast: { flexShrink: 1 },
   // Reacciones en cajas de línea fina; la propia, invertida
+  reactionContent: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  reactionImage: { width: 18, height: 18 },
   reaction: { paddingHorizontal: t.space[2], paddingVertical: 2, borderWidth: t.lines.hairline, borderColor: t.colors.lineStrong },
   reactionMine: { backgroundColor: t.colors.inverseBackground, borderColor: t.colors.inverseBackground },
 }))

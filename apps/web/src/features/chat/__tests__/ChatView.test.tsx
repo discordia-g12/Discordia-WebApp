@@ -75,6 +75,28 @@ describe('ChatView (rediseño)', () => {
     expect(onToggleReaction).toHaveBeenCalledWith('m2', '❤️');
   });
 
+  it('dibuja la reacción con emoji personalizado como imagen y la alterna con su id', () => {
+    const onToggleReaction = vi.fn();
+    const custom = [
+      msg('m9', 'u2', 'mirá', '2025-10-22T10:00:00', {
+        reactions: [
+          { emoji: ':pelota:', count: 3, users: ['u2'], emojiId: 'e1', imageUrl: 'https://cdn/pelota.webp', animated: false },
+        ],
+      }),
+    ];
+    render(<ChatView channel={channel} messages={custom} users={users} currentUserId="me" onToggleReaction={onToggleReaction} />);
+
+    const chip = screen.getByRole('button', { name: ':pelota: 3' });
+    expect(chip.querySelector('img')?.getAttribute('src')).toBe('https://cdn/pelota.webp');
+    fireEvent.click(chip);
+    expect(onToggleReaction).toHaveBeenCalledWith('m9', ':pelota:', {
+      id: 'e1',
+      name: 'pelota',
+      imageUrl: 'https://cdn/pelota.webp',
+      animated: false,
+    });
+  });
+
   it('envía con Enter y responde a un mensaje con su id', () => {
     const onSendMessage = vi.fn();
     render(<ChatView channel={channel} messages={MESSAGES} users={users} currentUserId="me" onSendMessage={onSendMessage} />);

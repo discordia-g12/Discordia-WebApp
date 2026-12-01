@@ -21,6 +21,8 @@ import {
   editMessage as apiEditMessage,
   deleteMessage as apiDeleteMessage,
   toggleReaction as apiToggleReaction,
+  toggleReactionLocally,
+  type CustomReactionEmoji,
   updateCachedMessages,
   normalizeMessage,
   syncPinnedMessage,
@@ -95,7 +97,7 @@ interface DataContextValue {
   sendMessage: (channelId: string, content: string, attachments?: MessageAttachment[], replyTo?: Message | null) => void
   editMessage: (channelId: string, messageId: string, content: string) => Promise<Message>
   deleteMessage: (channelId: string, messageId: string) => Promise<void>
-  toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<Message>
+  toggleReaction: (channelId: string, messageId: string, emoji: string, custom?: CustomReactionEmoji) => Promise<Message>
   /** Fija o desfija (togglePinnedMessage de core). Si falla, vuelve atrás y rechaza con un texto para mostrar. */
   togglePin: (channelId: string, message: Message) => Promise<void>
   addOptimisticMessage: (channelId: string, content: string, attachments?: MessageAttachment[], replyTo?: Message | null) => string
@@ -727,7 +729,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   )
 
   const toggleReaction = useCallback(
-    async (channelId: string, messageId: string, emoji: string): Promise<Message> => {
+    async (channelId: string, messageId: string, emoji: string, custom?: CustomReactionEmoji): Promise<Message> => {
       let previousReactions: Reaction[] | undefined
 
       const updateRq = (update: (list: Message[]) => Message[]) => {
@@ -744,46 +746,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           [channelId]: list.map(m => {
             if (m.id !== messageId) return m
-            const reactions = m.reactions || []
-            const existing = reactions.find(r => r.emoji === emoji)
-            const hasReacted = existing
-              ? (existing.hasReacted ?? existing.reacted ?? existing.users.includes(activeUserId))
-              : false
-
-            let nextReactions: Reaction[]
-            if (existing && hasReacted) {
-              nextReactions = reactions
-                .map(r =>
-                  r.emoji === emoji
-                    ? {
-                        ...r,
-                        count: r.count - 1,
-                        reacted: false,
-                        hasReacted: false,
-                        users: (r.users || []).filter(u => u !== activeUserId),
-                      }
-                    : r
-                )
-                .filter(r => r.count > 0)
-            } else if (existing) {
-              nextReactions = reactions.map(r =>
-                r.emoji === emoji
-                  ? {
-                      ...r,
-                      count: r.count + 1,
-                      reacted: true,
-                      hasReacted: true,
-                      users: [...(r.users || []), activeUserId],
-                    }
-                  : r
-              )
-            } else {
-              nextReactions = [
-                ...reactions,
-                { emoji, count: 1, reacted: true, hasReacted: true, users: [activeUserId] },
-              ]
-            }
-            return { ...m, reactions: nextReactions }
+            return { ...m, reactions: toggleReactionLocally(m.reactions, activeUserId, emoji, custom) }
           }),
         }
       })
@@ -791,51 +754,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       updateRq(list =>
         list.map(m => {
           if (m.id !== messageId) return m
-          const reactions = m.reactions || []
-          const existing = reactions.find(r => r.emoji === emoji)
-          const hasReacted = existing
-            ? (existing.hasReacted ?? existing.reacted ?? existing.users.includes(activeUserId))
-            : false
-
-          let nextReactions: Reaction[]
-          if (existing && hasReacted) {
-            nextReactions = reactions
-              .map(r =>
-                r.emoji === emoji
-                  ? {
-                      ...r,
-                      count: r.count - 1,
-                      reacted: false,
-                      hasReacted: false,
-                      users: (r.users || []).filter(u => u !== activeUserId),
-                    }
-                  : r
-              )
-              .filter(r => r.count > 0)
-          } else if (existing) {
-            nextReactions = reactions.map(r =>
-              r.emoji === emoji
-                ? {
-                    ...r,
-                    count: r.count + 1,
-                    reacted: true,
-                    hasReacted: true,
-                    users: [...(r.users || []), activeUserId],
-                  }
-                : r
-            )
-          } else {
-            nextReactions = [
-              ...reactions,
-              { emoji, count: 1, reacted: true, hasReacted: true, users: [activeUserId] },
-            ]
-          }
-          return { ...m, reactions: nextReactions }
+          return { ...m, reactions: toggleReactionLocally(m.reactions, activeUserId, emoji, custom) }
         })
       )
 
       try {
-        const updated = await apiToggleReaction(channelId, messageId, emoji)
+        const updated = await apiToggleReaction(channelId, messageId, emoji, custom?.id)
         setMessages(prev => {
           const list = prev[channelId] ?? []
           return {

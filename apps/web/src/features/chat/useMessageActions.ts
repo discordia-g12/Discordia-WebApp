@@ -3,8 +3,10 @@ import {
   deleteMessage as apiDeleteMessage,
   editMessage as apiEditMessage,
   toggleReaction as apiToggleReaction,
+  toggleReactionLocally,
   updateCachedMessages,
   usePinMessage,
+  type CustomReactionEmoji,
 } from '@discordia/core';
 import type { Message, MessageAttachment, Reaction } from '../../types';
 import { showToast } from '../../app/uiStore';
@@ -40,7 +42,7 @@ export function useMessageActions(channelId: string | null) {
   };
 
   // Alternar reacción emoji
-  const toggleReaction = async (messageId: string, emoji: string) => {
+  const toggleReaction = async (messageId: string, emoji: string, custom?: CustomReactionEmoji) => {
     if (!channelId) return;
 
     let previousReactions: Reaction[] | undefined;
@@ -50,53 +52,15 @@ export function useMessageActions(channelId: string | null) {
       if (msg) {
         previousReactions = msg.reactions ? [...msg.reactions] : [];
       }
-      return list.map((m) => {
-        if (m.id !== messageId) return m;
-        const reactions = m.reactions || [];
-        const existing = reactions.find((r) => r.emoji === emoji);
-        const hasReacted = existing
-          ? (existing.hasReacted ?? existing.reacted ?? existing.users.includes(currentUser.id))
-          : false;
-
-        let nextReactions: Reaction[];
-        if (existing && hasReacted) {
-          nextReactions = reactions
-            .map((r) =>
-              r.emoji === emoji
-                ? {
-                    ...r,
-                    count: r.count - 1,
-                    reacted: false,
-                    hasReacted: false,
-                    users: (r.users || []).filter((u) => u !== currentUser.id),
-                  }
-                : r
-            )
-            .filter((r) => r.count > 0);
-        } else if (existing) {
-          nextReactions = reactions.map((r) =>
-            r.emoji === emoji
-              ? {
-                  ...r,
-                  count: r.count + 1,
-                  reacted: true,
-                  hasReacted: true,
-                  users: [...(r.users || []), currentUser.id],
-                }
-              : r
-          );
-        } else {
-          nextReactions = [
-            ...reactions,
-            { emoji, count: 1, reacted: true, hasReacted: true, users: [currentUser.id] },
-          ];
-        }
-        return { ...m, reactions: nextReactions };
-      });
+      return list.map((m) =>
+        m.id === messageId ? { ...m, reactions: toggleReactionLocally(m.reactions, currentUser.id, emoji, custom) } : m
+      );
     });
 
     try {
-      const updated = await apiToggleReaction(channelId, messageId, emoji);
+      const updated = custom
+        ? await apiToggleReaction(channelId, messageId, emoji, custom.id)
+        : await apiToggleReaction(channelId, messageId, emoji);
       updateMessages((list) =>
         list.map((m) => (m.id === messageId ? { ...m, reactions: updated.reactions } : m))
       );

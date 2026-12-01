@@ -1,11 +1,12 @@
 import React, { useRef, useState, type ComponentRef } from 'react'
-import { Pressable, ScrollView, Text as RNText, View } from 'react-native'
+import { Image, Pressable, ScrollView, Text as RNText, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { EMOJI_CATEGORIES, QUICK_EMOJIS } from '@discordia/core'
+import { EMOJI_CATEGORIES, QUICK_EMOJIS, useServerEmojisQuery, type CustomReactionEmoji } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import { ActionLink, Modal, ModalForm, Text } from '../../ui'
 import type { Message } from '../../types'
 import { useUI } from '../../providers/AppProviders'
+import { remoteImage } from '../../utils/remoteImage'
 
 interface MessageActionsModalProps {
   visible: boolean
@@ -13,7 +14,9 @@ interface MessageActionsModalProps {
   isAuthor: boolean
   canManageMessages?: boolean
   canAddReactions?: boolean
-  onToggleReaction?: (messageId: string, emoji: string) => void
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
+  /** Servidor del canal: de ahí salen los emojis personalizados. Sin esto (DM), la categoría Servidor no aparece. */
+  serverId?: string
   onEdit: () => void
   onReply?: () => void
   /** Abre el hilo del mensaje (CA1). Sin esto (una respuesta, un aviso), no se ofrece. */
@@ -33,6 +36,7 @@ export default function MessageActionsModal({
   canManageMessages = false,
   canAddReactions = true,
   onToggleReaction,
+  serverId,
   onEdit,
   onReply,
   onReplyInThread,
@@ -48,6 +52,8 @@ export default function MessageActionsModal({
   const categoryOffsets = useRef<Record<string, number>>({})
 
   const isPickerOpen = visible && showPicker
+  const serverEmojis = useServerEmojisQuery(isPickerOpen && serverId ? serverId : null).data?.emojis ?? []
+  const categories = EMOJI_CATEGORIES.filter(cat => !cat.isPlaceholder || serverEmojis.length > 0)
   const handleClose = () => {
     setShowPicker(false)
     onClose()
@@ -87,7 +93,7 @@ export default function MessageActionsModal({
               </ActionLink>
             </View>
             <View style={styles.categoryNav}>
-              {EMOJI_CATEGORIES.map(cat => (
+              {categories.map(cat => (
                 <Pressable
                   key={cat.id}
                   style={styles.categoryNavButton}
@@ -106,7 +112,7 @@ export default function MessageActionsModal({
       <ModalForm>
         {isPickerOpen ? (
           <View style={styles.pickerContent}>
-            {EMOJI_CATEGORIES.map(cat => (
+            {categories.map(cat => (
               <View
                 key={cat.id}
                 style={styles.categoryBlock}
@@ -118,9 +124,27 @@ export default function MessageActionsModal({
                     {cat.name}
                   </Text>
                   {cat.isPlaceholder ? (
-                    <Text variant="meta" tone="muted" style={styles.placeholderText}>
-                      {cat.description}
-                    </Text>
+                    <View style={styles.emojiGrid}>
+                      {serverEmojis.map(emoji => (
+                        <Pressable
+                          key={emoji.id}
+                          style={styles.gridEmojiButton}
+                          onPress={() => {
+                            onToggleReaction?.(message.id, `:${emoji.name}:`, {
+                              id: emoji.id,
+                              name: emoji.name,
+                              imageUrl: emoji.imageUrl,
+                              animated: emoji.animated,
+                            })
+                            handleClose()
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`:${emoji.name}:`}
+                        >
+                          <Image source={remoteImage(emoji.imageUrl)} style={styles.gridEmojiImage} accessibilityIgnoresInvertColors />
+                        </Pressable>
+                      ))}
+                    </View>
                   ) : (
                     <View style={styles.emojiGrid}>
                       {cat.emojis.map(emoji => (
@@ -345,6 +369,7 @@ const useStyles = makeStyles(t => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  gridEmojiImage: { width: 28, height: 28 },
   gridEmojiText: {
     fontSize: 24,
     lineHeight: 32,

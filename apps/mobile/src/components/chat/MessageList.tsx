@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, Keyboard, Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
-import { formatDayLabel, placeMessage } from '@discordia/core'
+import { formatDayLabel, placeMessage, type CustomReactionEmoji } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import { ActionLink, EmptyState, Text } from '../../ui'
 import type { Message } from '../../types'
@@ -25,7 +25,7 @@ interface MessageListProps {
   /** Mantener presionado: acciones sobre el mensaje (editar). */
   onLongPressMessage?: (message: Message) => void
   /** Tocar una reacción para alternarla. */
-  onToggleReaction?: (messageId: string, emoji: string) => void
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
   /**
    * Mensaje al que hay que ir (desde los fijados), ya cargado: se centra y se marca un momento. Al llegar se
    * llama a onFocusDone para que quien lo pidió lo limpie.
