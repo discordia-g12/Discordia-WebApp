@@ -191,6 +191,11 @@ export default function MobileShell() {
   const [targetChannelForAction, setTargetChannelForAction] = useState<Channel | null>(null)
   const [editProfileOpen, setEditProfileOpen] = useState(false)
   const [actionTargetMessage, setActionTargetMessage] = useState<Message | null>(null)
+  // Un mensaje que todavía no confirmó el servidor no tiene acciones (su id es temporal)
+  const openMessageActions = (message: Message) => {
+    if (message.status === 'pending' || message.status === 'failed' || message.id.startsWith('temp-')) return
+    setActionTargetMessage(message)
+  }
   const [editingMessage, setEditingMessage] = useState<Message | null>(null)
   // Lista de fijados del canal abierto
   const [pinnedOpen, setPinnedOpen] = useState(false)
@@ -931,7 +936,7 @@ export default function MobileShell() {
               )
             }}
             onPressAuthor={openProfile}
-            onLongPressMessage={setActionTargetMessage}
+            onLongPressMessage={openMessageActions}
             onToggleReaction={(messageId, emoji) => handleToggleReaction(channel.id, messageId, emoji)}
             focusMessageId={focusMessageId}
             onFocusDone={() => setFocusMessageId(null)}
@@ -1041,7 +1046,7 @@ export default function MobileShell() {
               }
               onBack={closeThread}
               onPressAuthor={openProfile}
-              onLongPressMessage={setActionTargetMessage}
+              onLongPressMessage={openMessageActions}
               onToggleReaction={(messageId, emoji) => handleToggleReaction(openThread.channelId, messageId, emoji)}
               replyingTo={replyingTo}
               onCancelReply={cancelReply}
@@ -1062,7 +1067,7 @@ export default function MobileShell() {
               onOpenChat={setDmUserId}
               onCloseChat={() => setDmUserId(null)}
               onOpenProfile={openProfile}
-              onLongPressMessage={setActionTargetMessage}
+              onLongPressMessage={openMessageActions}
               replyingTo={replyingTo}
               onCancelReply={cancelReply}
               onReplyMessage={startReply}

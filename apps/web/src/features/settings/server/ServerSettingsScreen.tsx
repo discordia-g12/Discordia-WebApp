@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   BAN_REASON_MAX_LENGTH,
+  BANNED_WORD_MAX_LENGTH,
   ANIMATED_IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_ACCEPT,
   MUTE_DURATIONS,
@@ -29,6 +30,7 @@ import type { Category, Channel, ChannelType, Role, Server, ServerMember } from 
 import { ActionLink, BlockButton, ConfirmDialog, EmptyState, ServerIcon, ServerStrip, Skeleton, SquareAvatar, UnderlineInput } from '../../../ui';
 import { useServerMembersAdmin } from '../../moderation/useServerMembersAdmin';
 import { useServerBansAdmin } from '../../moderation/useServerBansAdmin';
+import { useBannedWordsAdmin } from '../../moderation/useBannedWordsAdmin';
 import { Choice, Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, type SettingsSection } from '../SettingsScreen';
 import type { ServerSettingsProps } from './useServerSettingsState';
 import { PERMISSION_CATEGORIES, PRESET_ROLE_COLORS } from './shared';
@@ -1092,18 +1094,80 @@ function ModerationSection({ s }: { s: ServerSettingsState }) {
           </SettingsRow>
         ))}
       </SettingsCell>
-      <SettingsCell title="Palabras bloqueadas" soon>
-        <UnderlineInput
-          label="palabras y frases"
-          value={s.blockedWords}
-          onChange={(e) => s.setBlockedWords(e.target.value)}
-          hint="separadas por comas; los mensajes que las tengan no se publican"
-        />
-      </SettingsCell>
+      <BannedWordsCell serverId={s.serverState.id} />
       <SettingsCell title="Registro de auditoría" wide>
         <AuditLogViewer serverId={s.serverState.id} />
       </SettingsCell>
     </>
+  );
+}
+
+/**
+ * Palabras y frases prohibidas del servidor: los mensajes que las contienen no se publican y el autor ve el motivo.
+ * Rige para los mensajes que se envíen desde que se guarda el cambio.
+ */
+function BannedWordsCell({ serverId }: { serverId: string }) {
+  const w = useBannedWordsAdmin(serverId);
+  const busy = w.addMutation.isPending || w.removeMutation.isPending;
+  return (
+    <SettingsCell title={`Palabras bloqueadas${w.wordsQuery.data ? ` — ${w.words.length}` : ''}`} wide>
+      <form
+        className={styles.form}
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void w.handleAdd();
+        }}
+      >
+        <UnderlineInput
+          label="agregar palabra o frase"
+          value={w.draft}
+          maxLength={BANNED_WORD_MAX_LENGTH}
+          onChange={(e) => w.setDraft(e.target.value)}
+          hint="los mensajes que la tengan no se publican; no distingue mayúsculas ni acentos"
+        />
+        <BlockButton type="submit" loading={w.addMutation.isPending} disabled={!w.draft.trim() || busy}>
+          Agregar
+        </BlockButton>
+      </form>
+      {w.error && <Feedback tone="error">/ {w.error}</Feedback>}
+      {w.wordsQuery.isLoading && <Skeleton lines={3} label="Cargando palabras bloqueadas" />}
+      {w.wordsQuery.isError &&
+        (w.isForbidden ? (
+          <EmptyState title="sin permiso" hint='necesitás el permiso "Gestionar mensajes" o "Gestionar servidor" para ver y cambiar la lista' />
+        ) : (
+          <Feedback tone="error">
+            / No se pudo cargar la lista. <ActionLink onPress={() => w.wordsQuery.refetch()}>reintentar</ActionLink>
+          </Feedback>
+        ))}
+      {w.wordsQuery.isSuccess && (
+        <>
+          {w.words.length > 5 && (
+            <UnderlineInput label="buscar palabras" value={w.search} onChange={(e) => w.setSearch(e.target.value)} />
+          )}
+          <div className={styles.list}>
+            {w.filteredWords.length === 0 && (
+              <EmptyState
+                title={w.search.trim() ? 'sin resultados' : 'no hay palabras bloqueadas'}
+                hint={w.search.trim() ? 'ninguna palabra de la lista coincide' : 'las palabras que agregues aparecerán aquí'}
+              />
+            )}
+            {w.filteredWords.map((item) => (
+              <div key={item.id} className={styles.memberMain}>
+                <p className={styles.memberName}>
+                  <strong>{item.word}</strong>
+                  <span className={styles.meta}> · {new Date(item.createdAt).toLocaleDateString('es-AR')}</span>
+                </p>
+                <span className={styles.links}>
+                  <ActionLink onPress={() => w.handleRemove(item)} disabled={busy}>
+                    quitar
+                  </ActionLink>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </SettingsCell>
   );
 }
 

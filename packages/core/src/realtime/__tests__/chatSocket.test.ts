@@ -248,6 +248,25 @@ describe('openChatSocket', () => {
       expect(onPermissionsChange).toHaveBeenLastCalledWith(false);
       connection.close();
     });
+
+    it('un 403 por palabras prohibidas rechaza el mensaje pero no deja sin permiso', async () => {
+      const onPermissionsChange = vi.fn();
+      const onError = vi.fn();
+      const connection = openChatSocket('c1', { onMessage: vi.fn(), onError, onPermissionsChange });
+      await vi.advanceTimersByTimeAsync(0);
+      FakeWebSocket.instances[0].open();
+      onPermissionsChange.mockClear();
+
+      FakeWebSocket.instances[0].receive({
+        error: 'Tu mensaje no se envió porque contiene palabras prohibidas en este servidor.',
+        status: 403,
+        code: 'MESSAGE_BLOCKED',
+      });
+
+      expect(onPermissionsChange).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith('Tu mensaje no se envió porque contiene palabras prohibidas en este servidor.');
+      connection.close();
+    });
   });
 
   describe('cuenta suspendida por la plataforma', () => {

@@ -10,6 +10,7 @@ import {
   serverIconErrorMessage,
   serverSettingsErrorMessage,
   serverSettingsValidationError,
+  useBannedWordsAdmin,
   useRolesAdmin,
   useServerBansAdmin,
   useServerMembersAdmin,
@@ -24,23 +25,25 @@ import { SettingsCell, SettingsScreen, type SettingsSection } from '../SettingsS
 import { RoleSaveBar, RolesSection } from './RolesSection'
 import { BansSection, MembersSection } from './MembersSection'
 import { AuditSection } from './AuditSection'
+import { BannedWordsSection } from './BannedWordsSection'
 import { BoostSection } from './BoostSection'
 import { VanityInviteCell } from './VanityInviteCell'
 import { remoteImage } from '../../../utils/remoteImage'
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart'
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics'
 
-export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'audit' | 'boost'
+export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'bannedWords' | 'audit' | 'boost'
 type Section = ServerSettingsSection
 
 // Las secciones que tienen backend: canales se maneja desde la barra de canales, las notificaciones del
-// servidor desde su menú (NotificationLevelModal), y moderación y emojis todavía no se guardan (en la web,
+// servidor desde su menú (NotificationLevelModal), y los filtros de moderación y emojis todavía no se guardan (en la web,
 // "próximamente"). Mejoras la ve cualquier miembro: todos pueden boostear
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen' },
   { id: 'roles', label: 'Roles' },
   { id: 'members', label: 'Miembros' },
   { id: 'bans', label: 'Baneos' },
+  { id: 'bannedWords', label: 'Palabras' },
   { id: 'audit', label: 'Auditoría' },
   { id: 'boost', label: 'Mejoras' },
 ]
@@ -89,6 +92,7 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
   const roles = useRolesAdmin(serverId)
   const members = useServerMembersAdmin(serverId)
   const bans = useServerBansAdmin(serverId)
+  const bannedWords = useBannedWordsAdmin(serverId)
   const isOwner = server.ownerId === currentUserId
   const channels = server.categories.flatMap(c => c.channels)
   // Solo las secciones y acciones que el usuario puede usar (el backend las vuelve a chequear)
@@ -151,6 +155,8 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
       {section === 'members' && <MembersSection members={members} ownerId={server.ownerId} currentUserId={currentUserId} actions={memberActions} onOpenProfile={onOpenProfile} />}
 
       {section === 'bans' && <BansSection bans={bans} />}
+
+      {section === 'bannedWords' && <BannedWordsSection words={bannedWords} />}
 
       {section === 'audit' && <AuditSection serverId={server.id} />}
 
