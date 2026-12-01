@@ -1,8 +1,20 @@
-import React from 'react'
-import { Pressable, TextInput, View } from 'react-native'
+import React, { useMemo, useState } from 'react'
+import { Image, Pressable, ScrollView, TextInput, View } from 'react-native'
+import {
+  customEmojiLabel,
+  customEmojisToText,
+  emojiQueryAt,
+  encodeCustomEmojis,
+  rememberCustomEmojis,
+  suggestCustomEmojis,
+  useServerEmojisQuery,
+  type CustomReactionEmoji,
+} from '@discordia/core'
 import { makeStyles, useTheme } from '../../theme'
 import { Text, noWebOutline } from '../../ui'
 import ReplyQuote from './ReplyQuote'
+import ServerEmojiPickerModal from './ServerEmojiPickerModal'
+import { remoteImage } from '../../utils/remoteImage'
 
 export interface PendingAttachment {
   uri: string
@@ -27,6 +39,8 @@ interface ComposerProps {
   onAttach?: () => void
   onRemoveAttachment?: () => void
   isUploading?: boolean
+  /** Servidor del canal: con él, un botón agrega sus emojis personalizados. Sin él (DM) no hay. */
+  serverId?: string
   /** Respondiendo a un mensaje: la cita va arriba de la barra. */
   replyingTo?: { author: string; text: string; onPress?: () => void; onCancel: () => void } | null
 }
@@ -43,11 +57,49 @@ export default function Composer({
   onAttach,
   onRemoveAttachment,
   isUploading = false,
+  serverId,
   replyingTo = null,
 }: ComposerProps) {
   const styles = useStyles()
   const { colors } = useTheme()
   const canSend = (!!value.trim() || !!attachment) && !isUploading
+  const [pickerOpen, setPickerOpen] = useState(false)
+  // Emojis elegidos del selector. En la barra se ven como :nombre:; quien usa el Composer recibe siempre el texto
+  // con el token (`<:nombre:id>`), así envía y edita sin enterarse.
+  const [picked, setPicked] = useState<CustomReactionEmoji[]>([])
+
+  // Los emojis del servidor: con ellos, un :nombre: escrito a mano se pasa a token, y se sugieren al tipear `:`
+  const serverEmojis = useServerEmojisQuery(blockedMessage === null ? (serverId ?? null) : null).data?.emojis
+  const known = useMemo<CustomReactionEmoji[]>(
+    () => [
+      ...picked,
+      ...(serverEmojis ?? []).map(e => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated })),
+    ],
+    [picked, serverEmojis],
+  )
+  const shown = customEmojisToText(value)
+  // El `:consulta` que se está escribiendo al final del texto (en el celu casi siempre se escribe al final)
+  const emojiAt = serverId ? emojiQueryAt(shown, shown.length) : null
+  const suggestions = useMemo(
+    () => (emojiAt ? suggestCustomEmojis(known, emojiAt.query) : []),
+    [emojiAt?.query, known], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const handleChangeText = (text: string) => onChangeText(encodeCustomEmojis(text, known))
+  const handlePickEmoji = (emoji: CustomReactionEmoji) => {
+    rememberCustomEmojis([emoji])
+    setPicked(prev => (prev.some(e => e.id === emoji.id) ? prev : [...prev, emoji]))
+    const label = customEmojiLabel(emoji)
+    onChangeText(encodeCustomEmojis(`${shown}${label} `, [...known, emoji]))
+    setPickerOpen(false)
+  }
+  // Elegir una sugerencia reemplaza el `:consulta` por `:nombre: `
+  const handlePickSuggestion = (emoji: CustomReactionEmoji) => {
+    if (!emojiAt) return
+    rememberCustomEmojis([emoji])
+    setPicked(prev => (prev.some(e => e.id === emoji.id) ? prev : [...prev, emoji]))
+    onChangeText(encodeCustomEmojis(`${shown.slice(0, emojiAt.start)}${customEmojiLabel(emoji)} `, [...known, emoji]))
+  }
 
   // En lugar de la barra, solo el aviso. Vuelve cuando el chat avisa que puede escribir (vence o se levanta el mute)
   if (blockedMessage !== null) {
@@ -71,6 +123,30 @@ export default function Composer({
             onCancel={replyingTo.onCancel}
           />
         </View>
+      )}
+      {suggestions.length > 0 && (
+        <ScrollView
+          horizontal
+          keyboardShouldPersistTaps="always"
+          style={styles.suggestions}
+          contentContainerStyle={styles.suggestionsContent}
+          accessibilityLabel="Emojis que coinciden"
+        >
+          {suggestions.map(emoji => (
+            <Pressable
+              key={emoji.id}
+              style={styles.suggestion}
+              onPress={() => handlePickSuggestion(emoji)}
+              accessibilityRole="button"
+              accessibilityLabel={`:${emoji.name}:`}
+            >
+              <Image source={remoteImage(emoji.imageUrl)} style={styles.suggestionImage} accessibilityIgnoresInvertColors />
+              <Text variant="meta" bold>
+                :{emoji.name}:
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
       {attachment && (
         <View style={styles.attachmentBar}>
@@ -109,12 +185,25 @@ export default function Composer({
           placeholder={placeholder ?? `Enviar mensaje a •${channelName}`}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.text}
-          value={value}
-          onChangeText={onChangeText}
+          value={shown}
+          onChangeText={handleChangeText}
           maxLength={2500}
           multiline
           accessibilityLabel={`Mensaje para ${channelName}`}
         />
+        {serverId && (
+          <Pressable
+            style={styles.emojiButton}
+            onPress={() => setPickerOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Emojis del servidor"
+          >
+            <Text variant="bodySmall" bold>
+              :)
+            </Text>
+          </Pressable>
+        )}
         <Pressable
           style={styles.send}
           onPress={onSend}
@@ -129,6 +218,14 @@ export default function Composer({
           </Text>
         </Pressable>
       </View>
+      {serverId && (
+        <ServerEmojiPickerModal
+          visible={pickerOpen}
+          serverId={serverId}
+          onPick={handlePickEmoji}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </View>
   )
 }
@@ -151,6 +248,15 @@ const useStyles = makeStyles(t => ({
     borderTopWidth: t.lines.hairline,
     borderTopColor: t.colors.lineStrong,
   },
+  suggestions: {
+    backgroundColor: t.colors.background,
+    borderTopWidth: t.lines.hairline,
+    borderTopColor: t.colors.lineStrong,
+    maxHeight: 48,
+  },
+  suggestionsContent: { alignItems: 'center', paddingHorizontal: t.space[2] },
+  suggestion: { flexDirection: 'row', alignItems: 'center', paddingVertical: t.space[2], paddingHorizontal: t.space[2] },
+  suggestionImage: { width: 22, height: 22, marginRight: t.space[1] },
   attachmentName: {
     flex: 1,
     marginRight: t.space[2],
@@ -183,6 +289,13 @@ const useStyles = makeStyles(t => ({
     paddingVertical: t.space[3],
     paddingHorizontal: t.space[4],
     ...noWebOutline,
+  },
+  emojiButton: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: t.space[3],
+    borderLeftWidth: t.lines.hairline,
+    borderLeftColor: t.colors.line,
   },
   send: {
     alignSelf: 'stretch',

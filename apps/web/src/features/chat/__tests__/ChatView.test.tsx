@@ -588,7 +588,7 @@ describe('ChatView (rediseño)', () => {
 
     expect(screen.getByText('Frecuentes / Populares')).toBeTruthy();
     expect(screen.getByText('Caritas y Emociones')).toBeTruthy();
-    expect(screen.getByText(/Próximamente: emojis personalizados/)).toBeTruthy();
+    expect(screen.getByText(/Los emojis personalizados solo se usan en los canales de un servidor/)).toBeTruthy();
 
     const popover = screen.getByRole('dialog', { name: 'Reacciones' });
     const emojiBtn = within(popover).getAllByRole('button', { name: '🚀' })[0];

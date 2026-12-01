@@ -950,6 +950,7 @@ export default function MobileShell() {
             value={draft}
             onChangeText={setDraft}
             onSend={handleSend}
+            serverId={server?.id}
             blockedMessage={chatBlockedMessage}
             attachment={pendingAttachment}
             onAttach={handlePickAttachment}
@@ -1045,6 +1046,7 @@ export default function MobileShell() {
                     ? chatBlockedMessage
                     : null
               }
+              serverId={isConversationId(openThread.channelId) ? undefined : server?.id}
               onBack={closeThread}
               onPressAuthor={openProfile}
               onLongPressMessage={openMessageActions}
@@ -1253,6 +1255,7 @@ export default function MobileShell() {
         visible={!!editingMessage}
         message={editingMessage}
         channelId={editingMessage?.channelId ?? channel?.id}
+        serverId={editingMessage && !isConversationId(editingMessage.channelId) ? server?.id : undefined}
         onClose={() => setEditingMessage(null)}
       />
       {server && (

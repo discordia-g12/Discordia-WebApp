@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { customEmojisToText, encodeCustomEmojis, rememberCustomEmojis, useServerEmojisQuery } from '@discordia/core'
 import { useData, useUI } from '../../providers/AppProviders'
 import { Modal, ModalActions, ModalForm, UnderlineInput } from '../../ui'
 import type { Message } from '../../types'
@@ -7,27 +8,38 @@ interface EditMessageModalProps {
   visible: boolean
   message: Message | null
   channelId?: string | null
+  /** Servidor del canal: con él, un :nombre: escrito a mano se pasa a emoji del servidor. Sin él (DM) no hay. */
+  serverId?: string
   onClose: () => void
 }
 
 /** Modal para editar el contenido de un mensaje propio en mobile. */
-export default function EditMessageModal({ visible, message, channelId, onClose }: EditMessageModalProps) {
+export default function EditMessageModal({ visible, message, channelId, serverId, onClose }: EditMessageModalProps) {
   const { editMessage } = useData()
   const { showToast } = useUI()
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const serverEmojis = useServerEmojisQuery(visible ? (serverId ?? null) : null).data?.emojis
+  // Los emojis de la copia del mensaje y los del servidor: con ellos, lo que se ve como :nombre: vuelve a ser token
+  const known = useMemo(
+    () => [...(message?.emojis ?? []), ...(serverEmojis ?? [])],
+    [message?.emojis, serverEmojis],
+  )
+
   useEffect(() => {
     if (visible && message) {
-      setContent(message.content)
+      // Se edita como se escribió (:nombre:), no el token
+      rememberCustomEmojis(message.emojis)
+      setContent(customEmojisToText(message.content))
       setError(null)
     }
   }, [visible, message])
 
   const handleSave = async () => {
     if (!message || !channelId) return
-    const trimmed = content.trim()
+    const trimmed = encodeCustomEmojis(content.trim(), known)
     const hasAttachments = Boolean(message.attachments && message.attachments.length > 0)
 
     if (!trimmed && !hasAttachments) {

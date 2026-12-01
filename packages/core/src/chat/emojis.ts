@@ -80,7 +80,7 @@ export const EMOJI_CATEGORIES: readonly EmojiCategory[] = [
     name: 'Servidor',
     icon: '🏷️',
     emojis: [],
-    description: 'Próximamente: emojis personalizados del servidor',
+    description: 'Los emojis personalizados solo se usan en los canales de un servidor',
     isPlaceholder: true,
   },
 ];

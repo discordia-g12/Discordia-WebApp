@@ -40,4 +40,15 @@ describe('lista local de un canal (mobile)', () => {
     expect(updated[0]).toBe(list[0])
     expect(updated[1]).toMatchObject({ reactions: [{ emoji: '👍' }], replyTo: { content: 'después' } })
   })
+
+  it('MESSAGE_UPDATED: los emojis personalizados del texto se actualizan, y se van si la edición ya no los usa', () => {
+    const emoji = { id: 'e1', name: 'pelota', imageUrl: 'https://cdn/p.webp', animated: false }
+    const list = [msg('a', { content: '<:pelota:e1>', emojis: [emoji] })]
+
+    const withEmoji = msg('a', { content: '<:pelota:e1> hola', emojis: [emoji] })
+    expect(mergeIntoList(list, withEmoji as never, withEmoji)![0].emojis).toEqual([emoji])
+
+    const plain = msg('a', { content: 'sin emojis' })
+    expect(mergeIntoList(list, plain as never, plain)![0].emojis).toBeUndefined()
+  })
 })
