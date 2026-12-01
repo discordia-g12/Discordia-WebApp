@@ -76,13 +76,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
   const [require2FA, setRequire2FA] = useState(false);
 
 
-  // Emojis Tab States
-  const [customEmojis, setCustomEmojis] = useState([
-    { id: 'e1', name: 'kekw', url: '' },
-    { id: 'e2', name: 'discordia_cat', url: '' },
-    { id: 'e3', name: 'pepe_hype', url: '' },
-  ]);
-
   // Mejoras: nivel, boostear y retirar son reales (BoostCells, Payments)
 
   // Ícono: se guarda apenas se elige (PUT /servers/{id}/icon) y se muestra el que devuelve la API
@@ -242,29 +235,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setCategories(updatedCategories);
   };
 
-  // Upload emoji
-  const handleEmojiUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert('El emoji tiene que pesar menos de 5 MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          const newEmoji = {
-            id: `emoji-${Date.now()}`,
-            name: file.name.split('.')[0].replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase(),
-            url: event.target.result as string,
-          };
-          setCustomEmojis([...customEmojis, newEmoji]);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   return {
     ...rolesAdmin,
 
@@ -309,8 +279,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setRequireEmail,
     require2FA,
     setRequire2FA,
-    customEmojis,
-    setCustomEmojis,
     handleIconUpload,
     handleRemoveIcon,
     iconBusy,
@@ -325,7 +293,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     handleSaveOverview,
     handleCreateChannel,
     handleDeleteChannel,
-    handleEmojiUpload,
   };
 }
 

@@ -61,6 +61,8 @@ describe('canSeeSettingsSection', () => {
     expect(canSeeSettingsSection(server(['MANAGE_MESSAGES']), 'user', 'bannedWords')).toBe(true);
     expect(canSeeSettingsSection(server(['MANAGE_SERVER']), 'user', 'bannedWords')).toBe(true);
     expect(canSeeSettingsSection(server(['BAN_MEMBERS']), 'user', 'bannedWords')).toBe(false);
+    expect(canSeeSettingsSection(server(['MANAGE_SERVER']), 'user', 'emojis')).toBe(true);
+    expect(canSeeSettingsSection(server(['MANAGE_MESSAGES']), 'user', 'emojis')).toBe(false);
   });
 });
 

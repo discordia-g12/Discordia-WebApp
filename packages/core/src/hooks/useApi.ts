@@ -49,6 +49,8 @@ import {
   unbanMember,
   unmuteMember,
 } from '../api/moderation';
+import { deleteServerEmoji, getServerEmojis, uploadServerEmoji } from '../api/emojis';
+import type { UploadableFile } from '../api/images';
 import {
   initiateServerTransfer,
   getPendingServerTransfer,
@@ -165,6 +167,35 @@ export function useRemoveBannedWordMutation(serverId: string) {
     mutationFn: (wordId: string) => removeBannedWord(serverId, wordId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['banned-words', serverId] });
+    },
+  });
+}
+
+export function useServerEmojisQuery(serverId: string | null) {
+  const status = useSession((s) => s.status);
+  return useQuery({
+    queryKey: ['server-emojis', serverId],
+    queryFn: () => getServerEmojis(serverId as string),
+    enabled: status === 'authenticated' && Boolean(serverId),
+  });
+}
+
+export function useUploadServerEmojiMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, image }: { name: string; image: UploadableFile }) => uploadServerEmoji(serverId, name, image),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['server-emojis', serverId] });
+    },
+  });
+}
+
+export function useDeleteServerEmojiMutation(serverId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (emojiId: string) => deleteServerEmoji(serverId, emojiId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['server-emojis', serverId] });
     },
   });
 }

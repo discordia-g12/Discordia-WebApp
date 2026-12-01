@@ -20,6 +20,7 @@ export * from './api/channelLayout';
 export * from './api/servers';
 export * from './api/roles';
 export * from './api/moderation';
+export * from './api/emojis';
 export * from './api/serverTransfer';
 export * from './api/messages';
 export * from './api/threads';
@@ -63,6 +64,7 @@ export * from './admin/roles';
 export * from './admin/channelOverrides';
 export * from './admin/members';
 export * from './admin/bannedWords';
+export * from './admin/serverEmojis';
 export * from './audit';
 
 // Búsqueda de mensajes de un servidor por texto y autor (ADR-04 de Chat-Engine)

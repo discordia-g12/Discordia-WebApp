@@ -51,6 +51,8 @@ function copyFor(action: NonNullable<ConfirmAction>, name: string, detail?: stri
       return { title: '¿Eliminar amigo?', text: `${name} deja de ser tu amigo. La conversación y el historial se conservan.`, confirm: 'Eliminar', danger: true };
     case 'delete-message':
       return { title: '¿Eliminar mensaje?', text: '¿Seguro que querés eliminar este mensaje? No se puede deshacer.', confirm: 'Eliminar', danger: true };
+    case 'delete-emoji':
+      return { title: '¿Eliminar emoji?', text: `:${name}: deja de poder usarse en mensajes y reacciones nuevos. Los que ya lo usan no cambian.`, confirm: 'Eliminar', danger: true };
     case 'suspend-user':
       return { title: '¿Suspender la cuenta?', text: `${name} no va a poder iniciar sesión, se cierran sus sesiones abiertas y su perfil deja de estar disponible.`, confirm: 'Suspender', danger: true };
     case 'reactivate-user':
