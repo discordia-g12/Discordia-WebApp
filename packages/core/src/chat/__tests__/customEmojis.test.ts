@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   customEmojiToken,
   customEmojisToText,
+  emojiQueryAt,
   encodeCustomEmojis,
+  mayContainEmojiShortcode,
   rememberCustomEmojis,
   splitCustomEmojis,
+  suggestCustomEmojis,
   type MessageEmoji,
 } from '../customEmojis';
 import { mentionsToText } from '../mentions';
@@ -70,5 +73,47 @@ describe('vistas previas', () => {
     expect(customEmojisToText(`a <:pelota:${ID}> b <a:gol:${ID2}>`)).toBe('a :pelota: b :gol:');
     const names = { user: () => 'ana', role: () => 'rol' };
     expect(mentionsToText(`hola <@u1> <:pelota:${ID}>`, names)).toBe('hola @ana :pelota:');
+  });
+});
+
+describe('escribir :nombre: a mano', () => {
+  it('no distingue mayúsculas, y usa el nombre del emoji en el token', () => {
+    expect(encodeCustomEmojis('hola :PELOTA:', [pelota])).toBe(`hola <:pelota:${ID}>`);
+  });
+
+  it('vuelve a la forma :nombre: y de ahí al token (editar un mensaje)', () => {
+    const saved = `hola <:pelota:${ID}> <a:gol:${ID2}>`;
+    const shown = customEmojisToText(saved);
+    expect(shown).toBe('hola :pelota: :gol:');
+    expect(encodeCustomEmojis(shown, [pelota, gol])).toBe(saved);
+  });
+
+  it('detecta si el texto puede tener un emoji', () => {
+    expect(mayContainEmojiShortcode('hola :pelota:')).toBe(true);
+    expect(mayContainEmojiShortcode(`<:pelota:${ID}>`)).toBe(false);
+    expect(mayContainEmojiShortcode('las 10:30:45')).toBe(false);
+    expect(mayContainEmojiShortcode('sin nada')).toBe(false);
+  });
+});
+
+describe('autocompletado', () => {
+  it('encuentra la consulta justo antes del cursor', () => {
+    expect(emojiQueryAt(':pe', 3)).toEqual({ query: 'pe', start: 0 });
+    expect(emojiQueryAt('hola :pelo', 10)).toEqual({ query: 'pelo', start: 5 });
+    expect(emojiQueryAt('hola :pelo y más', 10)).toEqual({ query: 'pelo', start: 5 });
+  });
+
+  it('no sugiere con una letra, dentro de una palabra ni con el emoji ya cerrado', () => {
+    expect(emojiQueryAt('hola :p', 7)).toBeNull();
+    expect(emojiQueryAt('a:pelo', 6)).toBeNull();
+    expect(emojiQueryAt('hola :pelota:', 13)).toBeNull();
+    expect(emojiQueryAt('las 10:30', 9)).toBeNull();
+  });
+
+  it('ordena primero los que empiezan igual y limita', () => {
+    const list = [{ name: 'la_pelota' }, { name: 'pelota' }, { name: 'pelotudo' }, { name: 'gol' }];
+    expect(suggestCustomEmojis(list, 'PEL').map((e) => e.name)).toEqual(['pelota', 'pelotudo', 'la_pelota']);
+    expect(suggestCustomEmojis(list, 'p')).toEqual([]);
+    expect(suggestCustomEmojis(list, 'pel', 2)).toHaveLength(2);
   });
 });

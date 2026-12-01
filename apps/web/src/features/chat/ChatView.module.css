@@ -709,6 +709,13 @@
   cursor: pointer;
 }
 
+.emojiSuggestion {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: none;
+}
+
 .emojiImage {
   width: 22px;
   height: 22px;

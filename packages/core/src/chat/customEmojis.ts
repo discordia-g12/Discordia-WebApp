@@ -1,7 +1,8 @@
 /**
  * Emojis personalizados del servidor dentro del texto de un mensaje. Van como token: `<:nombre:id>`, o
- * `<a:nombre:id>` si es animado. En el composer se ven como `:nombre:` y se pasan a token al enviar (igual que las
- * menciones). Server-Roles valida que el emoji sea de este servidor y Chat guarda una copia en `emojis`, así el
+ * `<a:nombre:id>` si es animado. En el composer (y al editar un mensaje) se ven como `:nombre:` y se pasan a token al
+ * enviar o guardar, como hace Discord: quien escribe nunca ve un token. Dentro de un servidor los nombres no se
+ * repiten, así que `:nombre:` siempre apunta a un solo emoji. Server-Roles valida que el emoji sea de este servidor y Chat guarda una copia en `emojis`, así el
  * mensaje se sigue viendo si el emoji se elimina.
  */
 
@@ -48,21 +49,23 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Pasa a token los `:nombre:` de los emojis elegidos en el composer. Solo `:nombre:` suelto: no dentro de otra
- * palabra ni de un token que ya esté escrito.
+ * Pasa a token los `:nombre:` de los emojis dados (los del servidor, o los elegidos). Solo `:nombre:` suelto: no
+ * dentro de otra palabra ni de un token que ya esté escrito. Las mayúsculas no cuentan: los nombres no se repiten
+ * aunque cambien de mayúsculas.
  */
 export function encodeCustomEmojis(text: string, picked: ReadonlyArray<CustomReactionEmoji | MessageEmoji>): string {
   const byName = new Map<string, CustomReactionEmoji | MessageEmoji>();
   for (const emoji of picked) {
-    if (!byName.has(emoji.name)) byName.set(emoji.name, emoji);
+    const key = emoji.name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, emoji);
   }
   if (byName.size === 0) return text;
 
   const names = [...byName.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
   // Sin lookbehind (Hermes): el carácter anterior se captura y se devuelve
-  const pattern = new RegExp(`(^|[^\\w<:]):(${names.join('|')}):(?![\\w:])`, 'g');
+  const pattern = new RegExp(`(^|[^\\w<:]):(${names.join('|')}):(?![\\w:])`, 'gi');
   return text.replace(pattern, (_whole, prefix: string, name: string) => {
-    return `${prefix}${customEmojiToken(byName.get(name) as MessageEmoji)}`;
+    return `${prefix}${customEmojiToken(byName.get(name.toLowerCase()) as MessageEmoji)}`;
   });
 }
 
@@ -85,4 +88,31 @@ export function splitCustomEmojis(text: string, emojis?: ReadonlyArray<MessageEm
 /** El texto con los emojis personalizados como `:nombre:`, para donde no se pueden dibujar (vistas previas). */
 export function customEmojisToText(text: string): string {
   return text.replace(new RegExp(TOKEN_SOURCE, 'g'), (_whole, _animated: string, name: string) => `:${name}:`);
+}
+
+/** Cuántas letras hay que escribir después de `:` para que aparezca el autocompletado (como en Discord). */
+export const EMOJI_QUERY_MIN_LENGTH = 2;
+
+/**
+ * El `:consulta` que se está escribiendo justo antes del cursor, o null. Tiene que empezar el texto o ir después de
+ * un espacio, y todavía no estar cerrado con otro `:`.
+ */
+export function emojiQueryAt(text: string, cursor: number): { query: string; start: number } | null {
+  const match = /(^|\s):([A-Za-z0-9_]{2,32})$/.exec(text.slice(0, cursor));
+  if (!match) return null;
+  return { query: match[2], start: cursor - match[2].length - 1 };
+}
+
+/** Los emojis que sugerir para lo que se escribe: primero los que empiezan igual, después los que lo contienen. */
+export function suggestCustomEmojis<T extends { name: string }>(emojis: ReadonlyArray<T>, query: string, limit = 8): T[] {
+  const q = query.toLowerCase();
+  if (q.length < EMOJI_QUERY_MIN_LENGTH) return [];
+  const starts = emojis.filter((e) => e.name.toLowerCase().startsWith(q));
+  const contains = emojis.filter((e) => !e.name.toLowerCase().startsWith(q) && e.name.toLowerCase().includes(q));
+  return [...starts, ...contains].slice(0, limit);
+}
+
+/** ¿El texto tiene algún `:nombre:` que podría ser un emoji? Para no buscar la lista del servidor al pedo. */
+export function mayContainEmojiShortcode(text: string): boolean {
+  return /(^|[^\w<:]):[A-Za-z0-9_]{2,32}:(?![\w:])/.test(text);
 }

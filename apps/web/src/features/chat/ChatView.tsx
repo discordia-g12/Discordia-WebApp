@@ -1355,6 +1355,32 @@ function Composer({
         </div>
       )}
 
+      {chat.emojiCandidates.length > 0 && (
+        <div
+          id="emoji-candidates"
+          className={styles.composerPopover}
+          role="listbox"
+          aria-label={`Emojis que coinciden con :${chat.emojiQuery?.query}`}
+        >
+          <p className={styles.popoverTitle}>Emojis :{chat.emojiQuery?.query} /</p>
+          {chat.emojiCandidates.map((emoji, index) => (
+            <button
+              key={emoji.id}
+              id={`emoji-${index}`}
+              type="button"
+              role="option"
+              aria-selected={index === chat.activeEmojiIndex}
+              className={styles.mentionOption}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => chat.handleSelectEmoji(emoji)}
+            >
+              <img src={emoji.imageUrl} alt="" className={styles.emojiSuggestion} />
+              <strong>:{emoji.name}:</strong>
+            </button>
+          ))}
+        </div>
+      )}
+
       {chat.isEmojiPickerOpen && (
         <Popover className={styles.composerEmojiPopover} label="Emojis" onClose={() => chat.setIsEmojiPickerOpen(false)}>
           <EmojiGrid
@@ -1399,9 +1425,21 @@ function Composer({
           value={chat.inputText}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={chat.mentionCandidates.length > 0}
-          aria-controls={chat.mentionCandidates.length > 0 ? 'mention-candidates' : undefined}
-          aria-activedescendant={chat.mentionCandidates.length > 0 ? `mention-${chat.activeMentionIndex}` : undefined}
+          aria-expanded={chat.mentionCandidates.length > 0 || chat.emojiCandidates.length > 0}
+          aria-controls={
+            chat.mentionCandidates.length > 0
+              ? 'mention-candidates'
+              : chat.emojiCandidates.length > 0
+                ? 'emoji-candidates'
+                : undefined
+          }
+          aria-activedescendant={
+            chat.mentionCandidates.length > 0
+              ? `mention-${chat.activeMentionIndex}`
+              : chat.emojiCandidates.length > 0
+                ? `emoji-${chat.activeEmojiIndex}`
+                : undefined
+          }
           onChange={chat.handleInputChange}
           // Enter no envía mientras no se pueda escribir (el botón ya está deshabilitado)
           onKeyDown={chat.handleKeyDown}

@@ -1255,6 +1255,7 @@ export default function MobileShell() {
         visible={!!editingMessage}
         message={editingMessage}
         channelId={editingMessage?.channelId ?? channel?.id}
+        serverId={editingMessage && !isConversationId(editingMessage.channelId) ? server?.id : undefined}
         onClose={() => setEditingMessage(null)}
       />
       {server && (

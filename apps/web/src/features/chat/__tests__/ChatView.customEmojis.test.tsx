@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { ChatView } from '../ChatView';
 import type { Channel, Message, User } from '../../../types';
 
@@ -9,6 +9,21 @@ vi.mock('@discordia/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@discordia/core')>();
   return {
     ...actual,
+    // Los emojis del servidor que usan el autocompletado y el envío de :nombre: escritos a mano
+    getServerEmojis: async (serverId: string) => ({
+      limit: 20,
+      emojis: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          serverId,
+          name: 'pelota',
+          imageUrl: 'https://cdn/pelota.webp',
+          animated: false,
+          createdBy: null,
+          createdAt: '2026-11-01T00:00:00Z',
+        },
+      ],
+    }),
     useServerEmojisQuery: (serverId: string | null) => ({
       data: serverId
         ? {
@@ -66,7 +81,7 @@ describe('ChatView con emojis personalizados', () => {
     expect(screen.queryByAltText(':fantasma:')).toBeNull();
   });
 
-  it('elegir un emoji del servidor en el compositor lo muestra como :nombre: y lo envía como token', () => {
+  it('elegir un emoji del servidor en el compositor lo muestra como :nombre: y lo envía como token', async () => {
     const onSendMessage = vi.fn();
     render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
 
@@ -80,7 +95,70 @@ describe('ChatView con emojis personalizados', () => {
     fireEvent.change(input, { target: { value: 'golazo :pelota: ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    expect(onSendMessage).toHaveBeenCalledWith(`golazo <:pelota:${ID}>`, undefined, undefined);
+    await waitFor(() => expect(onSendMessage).toHaveBeenCalledWith(`golazo <:pelota:${ID}>`, undefined, undefined));
+  });
+
+  it('un :nombre: escrito a mano, sin usar el selector, también se envía como token', async () => {
+    const onSendMessage = vi.fn();
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'gol :PELOTA: y :inexistente:' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(onSendMessage).toHaveBeenCalledWith(`gol <:pelota:${ID}> y :inexistente:`, undefined, undefined)
+    );
+  });
+
+  it('al escribir :pe sugiere el emoji; Enter lo elige y queda como :nombre:', async () => {
+    const onSendMessage = vi.fn();
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'hola :pe', selectionStart: 8 } });
+
+    const option = await screen.findByRole('option', { name: /:pelota:/ });
+    expect(option).toBeTruthy();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSendMessage).not.toHaveBeenCalled();
+    expect(input.value).toBe('hola :pelota: ');
+    expect(screen.queryByRole('option', { name: /:pelota:/ })).toBeNull();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onSendMessage).toHaveBeenCalledWith(`hola <:pelota:${ID}>`, undefined, undefined));
+  });
+
+  it('no sugiere con una sola letra ni en un DM', async () => {
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={vi.fn()} />);
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: ':p', selectionStart: 2 } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+
+  it('al editar se ve :nombre: y al guardar vuelve a ser token', async () => {
+    const onEditMessage = vi.fn();
+    const emojis = [{ id: ID, name: 'pelota', imageUrl: 'https://cdn/pelota.webp', animated: false }];
+    render(
+      <ChatView
+        channel={channel}
+        messages={[msg('m1', `golazo <:pelota:${ID}>`, { authorId: 'me', emojis })]}
+        users={users}
+        currentUserId="me"
+        onEditMessage={onEditMessage}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '_editar' }));
+    const editor = screen.getByLabelText('Editar mensaje') as HTMLInputElement;
+    expect(editor.value).toBe('golazo :pelota:');
+
+    fireEvent.change(editor, { target: { value: 'golazo :pelota: !!' } });
+    fireEvent.click(screen.getByRole('button', { name: '_guardar' }));
+
+    await waitFor(() => expect(onEditMessage).toHaveBeenCalledWith('m1', `golazo <:pelota:${ID}> !!`));
   });
 
   it('en un DM (sin servidor) el selector del compositor no ofrece emojis del servidor', () => {

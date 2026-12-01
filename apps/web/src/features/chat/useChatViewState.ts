@@ -9,7 +9,23 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from 'react';
-import { customEmojiLabel, encodeCustomEmojis, encodeMentions, isPinnableMessage, rememberCustomEmojis, toggleReactionLocally, type CustomReactionEmoji, validateAttachmentFile, uploadAttachment, type PickedMention } from '@discordia/core';
+import {
+  customEmojiLabel,
+  customEmojisToText,
+  emojiQueryAt,
+  encodeCustomEmojis,
+  encodeMentions,
+  getServerEmojis,
+  isPinnableMessage,
+  mayContainEmojiShortcode,
+  rememberCustomEmojis,
+  suggestCustomEmojis,
+  toggleReactionLocally,
+  type CustomReactionEmoji,
+  validateAttachmentFile,
+  uploadAttachment,
+  type PickedMention,
+} from '@discordia/core';
 import type { Channel, Message, MessageAttachment, Role, User } from '../../types';
 import { showToast, useUIStore } from '../../app/uiStore';
 
@@ -58,6 +74,19 @@ export function mentionLabel(user: User): string {
 
 const MAX_USER_CANDIDATES = 5;
 const MAX_ROLE_CANDIDATES = 3;
+
+// Emojis de cada servidor ya pedidos, por unos segundos: el autocompletado los usa en cada tecla
+const EMOJI_CACHE_MS = 30_000;
+const emojiCache = new Map<string, { at: number; emojis: CustomReactionEmoji[] }>();
+
+async function loadServerEmojis(serverId: string): Promise<CustomReactionEmoji[]> {
+  const cached = emojiCache.get(serverId);
+  if (cached && Date.now() - cached.at < EMOJI_CACHE_MS) return cached.emojis;
+  const { emojis } = await getServerEmojis(serverId);
+  const list = emojis.map((e) => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated }));
+  emojiCache.set(serverId, { at: Date.now(), emojis: list });
+  return list;
+}
 
 export interface ChatViewStateOptions {
   channel?: Channel | null;
@@ -168,7 +197,48 @@ export function useChatViewState({
   // Emojis personalizados elegidos del selector: se ven como :nombre: y se envían como token
   const [pickedEmojis, setPickedEmojis] = useState<CustomReactionEmoji[]>([]);
 
+  // Autocompletado de :emoji: (como el de @). Solo en canales: en un DM no hay emojis del servidor
+  const emojiServerId = channel?.serverId ?? null;
+  const [emojiQuery, setEmojiQuery] = useState<{ query: string; start: number } | null>(null);
+  const [activeEmojiIndex, setActiveEmojiIndex] = useState(0);
+  const [serverEmojiList, setServerEmojiList] = useState<CustomReactionEmoji[]>([]);
+  // Emojis del mensaje que se está editando (los de su copia): para volver a pasarlos a token al guardar
+  const [editEmojis, setEditEmojis] = useState<CustomReactionEmoji[]>([]);
+
   const composerInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Al empezar a escribir `:xx` se traen (o se reusan) los emojis del servidor
+  const emojiQueryActive = emojiQuery !== null;
+  useEffect(() => {
+    if (!emojiQueryActive || !emojiServerId) return;
+    let cancelled = false;
+    loadServerEmojis(emojiServerId)
+      .then((list) => {
+        if (!cancelled) setServerEmojiList(list);
+      })
+      .catch(() => {
+        // Sin la lista no hay sugerencias, y escribir el emoji a mano no se rompe
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [emojiQueryActive, emojiServerId]);
+
+  const emojiCandidates = useMemo<CustomReactionEmoji[]>(
+    () => (emojiQuery ? suggestCustomEmojis(serverEmojiList, emojiQuery.query) : []),
+    [emojiQuery, serverEmojiList]
+  );
+
+  // Los :nombre: escritos a mano (o heredados de una edición) se pasan a token con los emojis del servidor. Solo se
+  // piden al servidor si el texto puede tener alguno: si no, el envío sigue siendo inmediato
+  const needsEmojiLookup = (text: string) => Boolean(emojiServerId) && mayContainEmojiShortcode(text);
+  const encodeWithServerEmojis = async (text: string, known: CustomReactionEmoji[]): Promise<string> => {
+    try {
+      return encodeCustomEmojis(text, [...known, ...(await loadServerEmojis(emojiServerId as string))]);
+    } catch {
+      return encodeCustomEmojis(text, known);
+    }
+  };
 
   // Título e información de cabecera
   const chatTitle = channel ? channel.name : directChat?.user.displayName || 'Chat';
@@ -208,6 +278,10 @@ export function useChatViewState({
     const textBeforeCursor = val.slice(0, cursorPos);
     const atIndex = textBeforeCursor.lastIndexOf('@');
 
+    const emojiAt = emojiServerId ? emojiQueryAt(val, cursorPos) : null;
+    if (emojiAt?.query !== emojiQuery?.query) setActiveEmojiIndex(0);
+    setEmojiQuery(emojiAt);
+
     if (atIndex !== -1 && !textBeforeCursor.slice(atIndex).includes(' ')) {
       const query = textBeforeCursor.slice(atIndex + 1);
       setMentionQuery(query);
@@ -217,6 +291,18 @@ export function useChatViewState({
       setMentionQuery(null);
       setMentionCursorIndex(-1);
     }
+  };
+
+  // Elegir una sugerencia: queda como :nombre: (se pasa a token al enviar)
+  const handleSelectEmoji = (emoji: CustomReactionEmoji) => {
+    if (!emojiQuery) return;
+    rememberCustomEmojis([emoji]);
+    const before = inputText.slice(0, emojiQuery.start);
+    const after = inputText.slice(emojiQuery.start + emojiQuery.query.length + 1);
+    setInputText(`${before}${customEmojiLabel(emoji)} ${after.replace(/^ /, '')}`);
+    setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    setEmojiQuery(null);
+    composerInputRef.current?.focus();
   };
 
   const handleSelectMention = (candidate: MentionCandidate) => {
@@ -247,10 +333,10 @@ export function useChatViewState({
     if (isUploading) return;
     // Lo elegido en el autocompletado y, si se escribió a mano, el @username de un miembro
     const typed = (mentionables?.members ?? []).map((u) => ({ label: mentionLabel(u), token: `<@${u.id}>` }));
-    const sanitized = encodeCustomEmojis(
-      encodeMentions(sanitizeText(inputText.trim()), [...pickedMentions, ...typed]),
-      pickedEmojis
-    );
+    const withMentions = encodeMentions(sanitizeText(inputText.trim()), [...pickedMentions, ...typed]);
+    const sanitized = needsEmojiLookup(withMentions)
+      ? await encodeWithServerEmojis(withMentions, pickedEmojis)
+      : encodeCustomEmojis(withMentions, pickedEmojis);
     if (!sanitized && !attachment && !pendingFile) return;
 
     let finalAttachment = attachment;
@@ -306,9 +392,28 @@ export function useChatViewState({
     setReplyingTo(null);
     setIsEmojiPickerOpen(false);
     setMentionQuery(null);
+    setEmojiQuery(null);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (emojiCandidates.length > 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        setActiveEmojiIndex((i) => (i + step + emojiCandidates.length) % emojiCandidates.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        handleSelectEmoji(emojiCandidates[Math.min(activeEmojiIndex, emojiCandidates.length - 1)]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setEmojiQuery(null);
+        return;
+      }
+    }
     // Con el autocompletado abierto: flechas para moverse, Enter o Tab para elegir
     if (mentionCandidates.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -355,13 +460,19 @@ export function useChatViewState({
   // Edición de mensaje
   const handleStartEdit = (msg: Message) => {
     setEditingMessageId(msg.id);
-    setEditContent(msg.content);
+    // Se edita como se escribió: :nombre:, no el token. Al guardar se vuelve a pasar a token
+    rememberCustomEmojis(msg.emojis);
+    setEditEmojis((msg.emojis ?? []).map((e) => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated })));
+    setEditContent(customEmojisToText(msg.content));
     setActiveContextMenuMessageId(null);
   };
 
-  const handleSaveEdit = (messageId: string) => {
-    const sanitized = sanitizeText(editContent.trim());
-    if (!sanitized) return;
+  const handleSaveEdit = async (messageId: string) => {
+    const typed = sanitizeText(editContent.trim());
+    if (!typed) return;
+    const sanitized = needsEmojiLookup(typed)
+      ? await encodeWithServerEmojis(typed, editEmojis)
+      : encodeCustomEmojis(typed, editEmojis);
 
     if (onEditMessage) {
       onEditMessage(messageId, sanitized);
@@ -376,6 +487,7 @@ export function useChatViewState({
     }
     setEditingMessageId(null);
     setEditContent('');
+    setEditEmojis([]);
   };
 
   // Eliminación de mensaje
@@ -512,6 +624,10 @@ export function useChatViewState({
     handleStartEdit,
     handleSaveEdit,
     handlePickCustomEmoji,
+    emojiQuery,
+    emojiCandidates,
+    activeEmojiIndex,
+    handleSelectEmoji,
     handleDeleteMessage,
     promptDeleteMessage,
     handleTogglePin,
