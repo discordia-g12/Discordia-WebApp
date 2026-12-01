@@ -58,6 +58,9 @@ describe('canSeeSettingsSection', () => {
     expect(canSeeSettingsSection(server(['KICK_MEMBERS']), 'user', 'members')).toBe(true);
     expect(canSeeSettingsSection(server(['KICK_MEMBERS']), 'user', 'roles')).toBe(false);
     expect(canSeeSettingsSection(server([]), 'user', 'notifications')).toBe(true);
+    expect(canSeeSettingsSection(server(['MANAGE_MESSAGES']), 'user', 'bannedWords')).toBe(true);
+    expect(canSeeSettingsSection(server(['MANAGE_SERVER']), 'user', 'bannedWords')).toBe(true);
+    expect(canSeeSettingsSection(server(['BAN_MEMBERS']), 'user', 'bannedWords')).toBe(false);
   });
 });
 
