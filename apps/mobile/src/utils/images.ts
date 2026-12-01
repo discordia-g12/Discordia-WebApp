@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { imageFileError, type UploadableFile } from '@discordia/core'
+import { emojiFileError, imageFileError, type UploadableFile } from '@discordia/core'
 
 /** Imagen elegida de la galería, lista para la vista previa (uri) y para subir (toUploadFile). */
 export interface PickedImage {
@@ -44,7 +44,7 @@ export function pickServerIconImage(defaultName: string, { allowAnimated }: { al
       quality: 1,
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
     },
-    true
+    file => imageFileError(file, { allowAnimated: true })
   )
 }
 
@@ -56,11 +56,27 @@ export function pickBannerImage(defaultName: string): Promise<PickResult> {
   return pickImage(defaultName, Platform.OS === 'android' ? { allowsEditing: true, aspect: [16, 9] } : {})
 }
 
+/**
+ * Emoji personalizado de un servidor: PNG, WebP o GIF, sin recortar ni comprimir (si no, en Android un GIF
+ * queda en su primer cuadro, igual que el ícono animado). Server-Roles lo deja en 128×128 con fondo transparente.
+ */
+export function pickEmojiImage(defaultName: string): Promise<PickResult> {
+  return pickImage(
+    defaultName,
+    {},
+    {
+      quality: 1,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    },
+    emojiFileError
+  )
+}
+
 async function pickImage(
   defaultName: string,
   crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>,
   extra: Pick<ImagePicker.ImagePickerOptions, 'quality' | 'preferredAssetRepresentationMode'> = { quality: 0.8 },
-  allowAnimated = false
+  validate: (file: { type?: string; size: number }) => string | null = file => imageFileError(file)
 ): Promise<PickResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
   if (!permission.granted) return { error: 'Necesitamos acceso a tus fotos para elegir una imagen.' }
@@ -77,7 +93,7 @@ async function pickImage(
   // Un HEIC de iPhone no pasa: el backend solo acepta JPEG, PNG o WebP
   const extension = (asset.fileName || asset.uri).split('?')[0].split('.').pop()?.toLowerCase() ?? ''
   const mimeType = asset.mimeType || MIME_BY_EXTENSION[extension] || ''
-  const error = imageFileError({ type: mimeType, size: asset.fileSize ?? 0 }, { allowAnimated })
+  const error = validate({ type: mimeType, size: asset.fileSize ?? 0 })
   if (error) return { error }
 
   return {

@@ -181,6 +181,35 @@ export interface BannedWord {
   createdAt: string;
 }
 
+/** DTO de un emoji personalizado retornado por Server-Roles-Core-Service */
+export interface ServerEmojiBackendResponse {
+  id: string;
+  server_id: string;
+  name: string;
+  image_url: string;
+  animated: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Emoji personalizado de un servidor. */
+export interface ServerEmoji {
+  id: string;
+  serverId: string;
+  name: string;
+  imageUrl: string;
+  /** GIF o WebP animado: usarlo en mensajes y reacciones es beneficio del Plan Premium. */
+  animated: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+/** Los emojis de un servidor y cuántos lugares tiene (según su nivel de mejoras). */
+export interface ServerEmojiList {
+  emojis: ServerEmoji[];
+  limit: number;
+}
+
 export interface ServerOwnershipTransferBackendResponse {
   id: string;
   server_id: string;

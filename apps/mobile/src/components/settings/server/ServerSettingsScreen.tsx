@@ -13,6 +13,7 @@ import {
   useBannedWordsAdmin,
   useRolesAdmin,
   useServerBansAdmin,
+  useServerEmojisAdmin,
   useServerMembersAdmin,
 } from '@discordia/core'
 import { useData, useUI } from '../../../providers/AppProviders'
@@ -26,17 +27,18 @@ import { RoleSaveBar, RolesSection } from './RolesSection'
 import { BansSection, MembersSection } from './MembersSection'
 import { AuditSection } from './AuditSection'
 import { BannedWordsSection } from './BannedWordsSection'
+import { EmojisSection } from './EmojisSection'
 import { BoostSection } from './BoostSection'
 import { VanityInviteCell } from './VanityInviteCell'
 import { remoteImage } from '../../../utils/remoteImage'
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart'
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics'
 
-export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'bannedWords' | 'audit' | 'boost'
+export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'bannedWords' | 'emojis' | 'audit' | 'boost'
 type Section = ServerSettingsSection
 
 // Las secciones que tienen backend: canales se maneja desde la barra de canales, las notificaciones del
-// servidor desde su menú (NotificationLevelModal), y los filtros de moderación y emojis todavía no se guardan (en la web,
+// servidor desde su menú (NotificationLevelModal), y los filtros de moderación todavía no se guardan (en la web,
 // "próximamente"). Mejoras la ve cualquier miembro: todos pueden boostear
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen' },
@@ -44,6 +46,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'members', label: 'Miembros' },
   { id: 'bans', label: 'Baneos' },
   { id: 'bannedWords', label: 'Palabras' },
+  { id: 'emojis', label: 'Emojis' },
   { id: 'audit', label: 'Auditoría' },
   { id: 'boost', label: 'Mejoras' },
 ]
@@ -93,6 +96,7 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
   const members = useServerMembersAdmin(serverId)
   const bans = useServerBansAdmin(serverId)
   const bannedWords = useBannedWordsAdmin(serverId)
+  const emojis = useServerEmojisAdmin(serverId)
   const isOwner = server.ownerId === currentUserId
   const channels = server.categories.flatMap(c => c.channels)
   // Solo las secciones y acciones que el usuario puede usar (el backend las vuelve a chequear)
@@ -157,6 +161,8 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
       {section === 'bans' && <BansSection bans={bans} />}
 
       {section === 'bannedWords' && <BannedWordsSection words={bannedWords} />}
+
+      {section === 'emojis' && <EmojisSection emojis={emojis} onConfirm={(copy, action) => setPending({ ...copy, action })} />}
 
       {section === 'audit' && <AuditSection serverId={server.id} />}
 

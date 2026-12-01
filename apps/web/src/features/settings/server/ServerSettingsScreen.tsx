@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   BAN_REASON_MAX_LENGTH,
   BANNED_WORD_MAX_LENGTH,
+  EMOJI_NAME_MAX_LENGTH,
+  EMOJI_UPLOAD_ACCEPT,
   ANIMATED_IMAGE_UPLOAD_ACCEPT,
   IMAGE_UPLOAD_ACCEPT,
   MUTE_DURATIONS,
@@ -25,12 +27,13 @@ import {
   useDeleteChannelMutation,
   useServerBoostQuery,
 } from '@discordia/core';
-import type { MemberActions, OverrideState } from '@discordia/core';
+import type { MemberActions, OverrideState, ServerEmoji } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
 import { ActionLink, BlockButton, ConfirmDialog, EmptyState, ServerIcon, ServerStrip, Skeleton, SquareAvatar, UnderlineInput } from '../../../ui';
 import { useServerMembersAdmin } from '../../moderation/useServerMembersAdmin';
 import { useServerBansAdmin } from '../../moderation/useServerBansAdmin';
 import { useBannedWordsAdmin } from '../../moderation/useBannedWordsAdmin';
+import { useServerEmojisAdmin } from '../../moderation/useServerEmojisAdmin';
 import { Choice, Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, type SettingsSection } from '../SettingsScreen';
 import type { ServerSettingsProps } from './useServerSettingsState';
 import { PERMISSION_CATEGORIES, PRESET_ROLE_COLORS } from './shared';
@@ -69,7 +72,7 @@ export interface ServerSettingsScreenProps extends ServerSettingsProps {
  * Ajustes del servidor del rediseño, sobre SettingsScreen (mismo esqueleto que los de usuario,
  * sección 3 de docs/TODO-REDISENO.md). Roles, miembros (con expulsar y silenciar), baneos y canales van
  * contra el backend (hooks de core), igual que la identidad del servidor (ícono, banner, nombre y descripción).
- * Lo que el backend todavía no guarda (moderación, emojis, mejoras) se muestra deshabilitado
+ * Lo que el backend todavía no guarda (moderación) se muestra deshabilitado
  * con "próximamente". RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
  */
 export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, ...props }: ServerSettingsScreenProps) {
@@ -120,7 +123,7 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
       {section === 'channels' && props.server && <ChannelsSection server={props.server} />}
       {section === 'moderation' && <ModerationSection s={s} />}
       {section === 'notifications' && <NotificationsSection serverId={s.serverState.id} />}
-      {section === 'emojis' && <EmojisSection s={s} />}
+      {section === 'emojis' && <EmojisSection serverId={s.serverState.id} />}
       {section === 'boost' && <BoostSection s={s} server={server} />}
     </SettingsScreen>
   );
@@ -1222,24 +1225,118 @@ function NotificationsSection({ serverId }: { serverId: string }) {
 // EMOJIS
 // ==========================================
 
-function EmojisSection({ s }: { s: ServerSettingsState }) {
+/**
+ * Emojis personalizados del servidor: se cargan (PNG, WebP o GIF de hasta 5 MB, con un nombre) y se eliminan.
+ * Hay un cupo según el nivel de mejoras. Al eliminar, el emoji deja de poder usarse en mensajes nuevos y los
+ * que ya lo usan no cambian (Server-Roles).
+ */
+function EmojisSection({ serverId }: { serverId: string }) {
+  const e = useServerEmojisAdmin(serverId);
+  const [toDelete, setToDelete] = useState<ServerEmoji | null>(null);
+  const busy = e.uploadMutation.isPending || e.deleteMutation.isPending;
+  const previewUri = e.candidate?.previewUri;
+
+  // La vista previa es un object URL: se libera al cambiar de imagen o al salir
+  useEffect(() => {
+    return () => {
+      if (previewUri) URL.revokeObjectURL(previewUri);
+    };
+  }, [previewUri]);
+
+  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Permite volver a elegir el mismo archivo
+    event.target.value = '';
+    if (!file) return;
+    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file) });
+  };
+
+  const counter = e.emojisQuery.isSuccess ? ` — ${e.emojis.length} / ${e.limit}` : '';
   return (
-    <SettingsCell title={`Emojis del servidor — ${s.customEmojis.length}`} wide soon>
-      <FileAction label="subir emoji" accept="image/*" onChange={s.handleEmojiUpload} />
-      {s.customEmojis.length === 0 ? (
-        <EmptyState title="sin emojis" hint="subí una imagen chica para usarla como emoji" />
+    <SettingsCell title={`Emojis del servidor${counter}`} wide>
+      {e.isForbidden ? (
+        <EmptyState title="sin permiso" hint="solo los miembros del servidor pueden ver sus emojis" />
       ) : (
-        <ul className={styles.emojis}>
-          {s.customEmojis.map((emoji) => (
-            <li key={emoji.id}>
-              {emoji.url ? <img src={emoji.url} alt="" /> : <span className={styles.emojiPlaceholder} aria-hidden="true" />}
-              <span>:{emoji.name}:</span>
-              <ActionLink onPress={() => s.setCustomEmojis(s.customEmojis.filter((e) => e.id !== emoji.id))} aria-label={`Eliminar ${emoji.name}`}>
-                eliminar
-              </ActionLink>
-            </li>
-          ))}
-        </ul>
+        <>
+          <form
+            className={styles.form}
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              void e.handleUpload();
+            }}
+          >
+            <div className={styles.iconRow}>
+              {previewUri && <img className={styles.emojiPreview} src={previewUri} alt="Vista previa del emoji" />}
+              <FileAction
+                label={previewUri ? 'cambiar imagen' : 'elegir imagen'}
+                accept={EMOJI_UPLOAD_ACCEPT}
+                onChange={handleFile}
+                disabled={busy || e.isFull}
+                describedBy="emoji-upload-message"
+              />
+              {e.candidate && (
+                <ActionLink onPress={e.clearCandidate} disabled={busy}>
+                  cancelar
+                </ActionLink>
+              )}
+            </div>
+            {e.candidate && (
+              <>
+                <UnderlineInput
+                  label="nombre del emoji"
+                  value={e.name}
+                  maxLength={EMOJI_NAME_MAX_LENGTH}
+                  onChange={(event) => e.setName(event.target.value)}
+                  hint={e.nameError ?? 'letras, números y guiones bajos; se usa así: :nombre:'}
+                />
+                <BlockButton type="submit" loading={e.uploadMutation.isPending} disabled={!e.canUpload || busy}>
+                  Subir emoji
+                </BlockButton>
+              </>
+            )}
+            <p id="emoji-upload-message" className={styles.meta}>
+              {e.isFull
+                ? '/ No quedan lugares: eliminá un emoji o subí el nivel de mejoras del servidor.'
+                : '/ PNG, WebP o GIF de hasta 5 MB. Se guarda a 128×128 px; el GIF conserva su animación.'}
+            </p>
+          </form>
+          {e.error && <Feedback tone="error">/ {e.error}</Feedback>}
+          {e.emojisQuery.isLoading && <Skeleton lines={3} label="Cargando emojis" />}
+          {e.emojisQuery.isError && (
+            <Feedback tone="error">
+              / No se pudieron cargar los emojis. <ActionLink onPress={() => e.emojisQuery.refetch()}>reintentar</ActionLink>
+            </Feedback>
+          )}
+          {e.emojisQuery.isSuccess &&
+            (e.emojis.length === 0 ? (
+              <EmptyState title="sin emojis" hint="elegí una imagen para crear el primero" />
+            ) : (
+              <ul className={styles.emojis}>
+                {e.emojis.map((emoji) => (
+                  <li key={emoji.id}>
+                    <img src={emoji.imageUrl} alt="" />
+                    <span>
+                      :{emoji.name}:{emoji.animated ? <span className={styles.meta}> · animado</span> : null}
+                    </span>
+                    <ActionLink onPress={() => setToDelete(emoji)} disabled={busy} aria-label={`Eliminar ${emoji.name}`}>
+                      eliminar
+                    </ActionLink>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </>
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          action="delete-emoji"
+          targetName={toDelete.name}
+          onConfirm={async () => {
+            await e.handleDelete(toDelete);
+            setToDelete(null);
+          }}
+          onCancel={() => setToDelete(null)}
+        />
       )}
     </SettingsCell>
   );

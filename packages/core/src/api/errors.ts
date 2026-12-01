@@ -28,6 +28,8 @@ export const PROBLEM_TYPES = {
   SERVER_SUSPENDED: 'https://discordia.app/problems/server-suspended',
   /** La función es un beneficio de boost y el servidor no tiene el nivel (Server-Roles, 403). */
   BOOST_LEVEL_REQUIRED: 'https://discordia.app/problems/boost-level-required',
+  /** El servidor no tiene lugares libres para emojis personalizados (Server-Roles, 409). */
+  EMOJI_SLOTS_FULL: 'https://discordia.app/problems/emoji-slots-full',
 } as const;
 
 /**
