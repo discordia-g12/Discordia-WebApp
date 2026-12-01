@@ -65,7 +65,7 @@ export interface ApiMock {
   getMessages?(channelId: string, options?: GetMessagesOptions): Promise<Message[]>;
   sendMessage?(channelId: string, content: string, attachments?: MessageAttachment[]): Promise<Message>;
   deleteMessage?(channelId: string, messageId: string): Promise<Message>;
-  toggleReaction?(channelId: string, messageId: string, emoji: string): Promise<Message>;
+  toggleReaction?(channelId: string, messageId: string, emoji: string, emojiId?: string): Promise<Message>;
   setMessagePinned?(channelId: string, messageId: string, pinned: boolean): Promise<Message>;
   getPinnedMessages?(channelId: string): Promise<Message[]>;
   markChannelRead?(channelId: string): Promise<void>;

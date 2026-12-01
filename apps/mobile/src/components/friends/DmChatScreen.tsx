@@ -254,8 +254,8 @@ export default function DmChatScreen({ userId, inboxConnected, onBack, onOpenPro
           onOpenThread={conversationId && !actions.composerMessage ? onOpenThread : undefined}
           onToggleReaction={
             conversationId
-              ? (messageId, emoji) => {
-                  toggleReaction(conversationId, messageId, emoji).catch((err) => {
+              ? (messageId, emoji, custom) => {
+                  toggleReaction(conversationId, messageId, emoji, custom).catch((err) => {
                     const msg = err instanceof Error ? err.message : 'No se pudo actualizar la reacción'
                     showToast(msg, 'error')
                   })

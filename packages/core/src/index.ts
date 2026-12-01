@@ -83,6 +83,7 @@ export * from './api/serverMetrics';
 export * from './chat/format';
 export * from './chat/mentions';
 export * from './chat/emojis';
+export * from './chat/reactions';
 export * from './chat/pins';
 export * from './chat/system';
 export * from './realtime/chatSocket';

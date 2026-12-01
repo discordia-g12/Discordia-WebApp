@@ -9,8 +9,8 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from 'react';
-import { encodeMentions, isPinnableMessage, validateAttachmentFile, uploadAttachment, type PickedMention } from '@discordia/core';
-import type { Channel, Message, MessageAttachment, Reaction, Role, User } from '../../types';
+import { encodeMentions, isPinnableMessage, toggleReactionLocally, type CustomReactionEmoji, validateAttachmentFile, uploadAttachment, type PickedMention } from '@discordia/core';
+import type { Channel, Message, MessageAttachment, Role, User } from '../../types';
 import { showToast, useUIStore } from '../../app/uiStore';
 
 export {
@@ -67,7 +67,7 @@ export interface ChatViewStateOptions {
   users?: Record<string, User>;
   mentionables?: Mentionables;
   onSendMessage?: (content: string, attachment?: MessageAttachment, replyToId?: string) => void;
-  onToggleReaction?: (messageId: string, emoji: string) => void;
+  onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void;
   onDeleteMessage?: (messageId: string) => void;
   onEditMessage?: (messageId: string, newContent: string) => void;
   /** Fija o desfija (usePinMessage de core). Sin esto, el fijado es solo local. */
@@ -320,52 +320,19 @@ export function useChatViewState({
   };
 
   // Reacciones a mensajes
-  const handleToggleReaction = (messageId: string, emoji: string) => {
+  const handleToggleReaction = (messageId: string, emoji: string, custom?: CustomReactionEmoji) => {
     if (onToggleReaction) {
-      onToggleReaction(messageId, emoji);
+      if (custom) onToggleReaction(messageId, emoji, custom);
+      else onToggleReaction(messageId, emoji);
       return;
     }
 
     setLocalMessages((prev) =>
-      prev.map((msg) => {
-        if (msg.id !== messageId) return msg;
-        const currentReactions: Reaction[] = msg.reactions ? [...msg.reactions] : [];
-        const existingIdx = currentReactions.findIndex((r) => r.emoji === emoji);
-
-        if (existingIdx >= 0) {
-          const r = currentReactions[existingIdx];
-          const hasReacted = r.hasReacted || r.users.includes(currentUserId || '');
-          if (hasReacted) {
-            const updatedUsers = r.users.filter((uid) => uid !== (currentUserId || ''));
-            if (updatedUsers.length === 0) {
-              currentReactions.splice(existingIdx, 1);
-            } else {
-              currentReactions[existingIdx] = {
-                ...r,
-                count: r.count - 1,
-                users: updatedUsers,
-                hasReacted: false,
-              };
-            }
-          } else {
-            currentReactions[existingIdx] = {
-              ...r,
-              count: r.count + 1,
-              users: [...r.users, currentUserId || ''],
-              hasReacted: true,
-            };
-          }
-        } else {
-          currentReactions.push({
-            emoji,
-            count: 1,
-            users: [currentUserId || ''],
-            hasReacted: true,
-          });
-        }
-
-        return { ...msg, reactions: currentReactions };
-      })
+      prev.map((msg) =>
+        msg.id === messageId
+          ? { ...msg, reactions: toggleReactionLocally(msg.reactions, currentUserId || '', emoji, custom) }
+          : msg
+      )
     );
     setReactionPickerMessageId(null);
   };

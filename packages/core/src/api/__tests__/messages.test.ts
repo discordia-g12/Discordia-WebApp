@@ -190,6 +190,29 @@ describe('mensajes', () => {
     expect(updated.reactions).toEqual([{ emoji: '👍', count: 1, users: ['u1'] }]);
   });
 
+  it('toggleReaction con emojiId lo manda en el body (emoji personalizado del servidor)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({
+        id: 'm1',
+        content: 'mensaje',
+        authorId: 'u1',
+        channelId: 'c1',
+        createdAt: '2026-10-20T10:00:00Z',
+        reactions: [
+          { emoji: ':pelota:', count: 1, users: ['u1'], emojiId: 'e1', imageUrl: 'https://cdn/p.webp', animated: false },
+        ],
+      })
+    );
+
+    const updated = await toggleReaction('c1', 'm1', ':pelota:', 'e1');
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://api.test/api/v1/chat/channels/c1/messages/m1/reactions',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ emoji: ':pelota:', emojiId: 'e1' }) })
+    );
+    expect(updated.reactions?.[0]).toMatchObject({ emojiId: 'e1', imageUrl: 'https://cdn/p.webp' });
+  });
+
   it('normaliza mensajes eliminados limpiando también sus reacciones', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       jsonResponse([
