@@ -47,8 +47,12 @@ export function useServerEmojisAdmin(serverId: string) {
       ? `El nombre tiene que tener entre ${EMOJI_NAME_MIN_LENGTH} y ${EMOJI_NAME_MAX_LENGTH} letras, números o guiones bajos.`
       : null;
 
-  /** Valida la imagen elegida y, si sirve, la deja lista con un nombre sugerido. Devuelve false si no sirve. */
-  const chooseImage = (picked: EmojiCandidate): boolean => {
+  /**
+   * Valida la imagen elegida y, si sirve, la deja lista. Sugiere el nombre del archivo (sin pisar uno ya escrito)
+   * salvo con `suggestName: false`: los archivos de la galería del celular tienen nombres sin sentido.
+   * Devuelve false si no sirve.
+   */
+  const chooseImage = (picked: EmojiCandidate, { suggestName = true }: { suggestName?: boolean } = {}): boolean => {
     const problem = emojiFileError(picked);
     if (problem) {
       setError(problem);
@@ -57,7 +61,7 @@ export function useServerEmojisAdmin(serverId: string) {
     setError(null);
     setCandidate(picked);
     // No pisa un nombre que la persona ya escribió
-    if (!name.trim()) setName(suggestEmojiName(picked.fileName));
+    if (suggestName && !name.trim()) setName(suggestEmojiName(picked.fileName));
     return true;
   };
 

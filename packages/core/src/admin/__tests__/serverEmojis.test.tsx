@@ -94,6 +94,17 @@ describe('useServerEmojisAdmin', () => {
     expect(result.current.name).toBe('otro');
   });
 
+  it('con suggestName en false deja el nombre vacío para que lo escriba la persona', async () => {
+    const { result } = renderAdmin();
+    await waitFor(() => expect(result.current.emojisQuery.isSuccess).toBe(true));
+
+    act(() => void result.current.chooseImage(png('22.png'), { suggestName: false }));
+
+    expect(result.current.candidate).not.toBeNull();
+    expect(result.current.name).toBe('');
+    expect(result.current.canUpload).toBe(false);
+  });
+
   it('rechaza una imagen que no sirve antes de mandarla', async () => {
     const { result } = renderAdmin();
     await waitFor(() => expect(result.current.emojisQuery.isSuccess).toBe(true));

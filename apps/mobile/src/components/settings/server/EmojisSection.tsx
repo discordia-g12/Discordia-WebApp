@@ -33,14 +33,18 @@ export function EmojisSection({
       return
     }
     const { image } = picked
-    e.chooseImage({
-      file: await toUploadFile(image),
-      fileName: image.fileName,
-      type: image.mimeType,
-      // El selector ya revisó formato y tamaño (el tamaño no llega en PickedImage)
-      size: 0,
-      previewUri: image.uri,
-    })
+    e.chooseImage(
+      {
+        file: await toUploadFile(image),
+        fileName: image.fileName,
+        type: image.mimeType,
+        // El selector ya revisó formato y tamaño (el tamaño no llega en PickedImage)
+        size: 0,
+        previewUri: image.uri,
+      },
+      // Los archivos de la galería tienen nombres como "22.png": el nombre lo escribe la persona
+      { suggestName: false }
+    )
   }
 
   const askDelete = (emoji: ServerEmoji) =>
