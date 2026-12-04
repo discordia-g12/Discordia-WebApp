@@ -2,6 +2,7 @@ import { api } from './client';
 import { resolveAttachmentUrl } from './attachments';
 import { getApiMock } from './mock';
 import { Message, MessageAttachment } from '../types';
+import { rememberCustomEmojis } from '../chat/customEmojis';
 
 /**
  * Chat-Engine manda solo createdAt (historial, envío y WebSocket); la interfaz ordena, agrupa y muestra la
@@ -20,6 +21,7 @@ export function normalizeMessage(message: Message): Message {
     type: att.type ?? att.contentType,
     contentType: att.contentType ?? att.type,
   }));
+  rememberCustomEmojis(message.emojis);
   return {
     ...message,
     timestamp: time,

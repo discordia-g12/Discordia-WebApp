@@ -42,6 +42,8 @@ interface ThreadScreenProps {
   /** Mantener presionado: las mismas acciones que en el canal (reaccionar, editar, borrar). */
   onLongPressMessage?: (message: Message) => void
   onToggleReaction?: (messageId: string, emoji: string, custom?: CustomReactionEmoji) => void
+  /** Servidor del canal del hilo: sus emojis personalizados salen en la barra. Sin él (DM) no hay. */
+  serverId?: string
   /** Mensaje al que se está respondiendo (lo elige el menú del mensaje, en MobileShell). */
   replyingTo?: Message | null
   onCancelReply?: () => void
@@ -72,6 +74,7 @@ export default function ThreadScreen({
   onPressAuthor,
   onLongPressMessage,
   onToggleReaction,
+  serverId,
   replyingTo = null,
   onCancelReply,
   onReplyMessage,
@@ -208,6 +211,7 @@ export default function ThreadScreen({
         value={draft}
         onChangeText={setDraft}
         onSend={handleSend}
+        serverId={serverId}
         blockedMessage={blockedMessage}
         replyingTo={
           replyingTo && onCancelReply
