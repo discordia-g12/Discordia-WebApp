@@ -28,7 +28,7 @@ interface MessageSearchModalProps {
 }
 
 /**
- * Búsqueda de mensajes del servidor (ADR-04 de Chat-Engine), como la de la web: texto, autor entre los
+ * Búsqueda de mensajes del servidor (ADR-004 de Chat-Engine), como la de la web: texto, autor entre los
  * miembros y resultados del más nuevo al más viejo. La lógica es la de useMessageSearch de core.
  */
 export default function MessageSearchModal({ visible, serverId, serverName, channels, onClose, onOpenMessage }: MessageSearchModalProps) {

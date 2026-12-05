@@ -26,7 +26,7 @@ export type InboxEvent =
       reply: MessageBackendPayload;
       thread: ThreadSummary;
     }
-  /** Notification-Service guardó un aviso para el usuario (ADR-07 de Notification): hay que volver a pedir la bandeja. */
+  /** Notification-Service guardó un aviso para el usuario (ADR-007 de Notification): hay que volver a pedir la bandeja. */
   | { type: 'NOTIFICATION_CREATED'; notification: NotificationPreview }
   /** Cambió el nombre, la descripción, el ícono o el banner de un servidor del usuario: hay que volver a pedirlo. */
   | { type: 'SERVER_UPDATED'; serverId: string }

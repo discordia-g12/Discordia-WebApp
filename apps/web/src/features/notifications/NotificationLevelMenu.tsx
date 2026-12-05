@@ -26,7 +26,7 @@ export interface NotificationLevelMenuProps {
 }
 
 /**
- * Click derecho sobre un servidor, un canal o un DM: qué avisos llegan de ahí (ADR-07 de Notification). La
+ * Click derecho sobre un servidor, un canal o un DM: qué avisos llegan de ahí (ADR-007 de Notification). La
  * opción elegida va marcada; "Heredar" muestra lo que vale si no se elige nada (lo del servidor o el
  * default) y el tilde va en el nivel que vale de verdad.
  */

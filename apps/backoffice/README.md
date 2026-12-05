@@ -7,7 +7,7 @@ Es una app aparte de la web, en el mismo monorepo:
 - **Comparte** con la web `@discordia/core` (rol del token, cliente de la API) y `@discordia/tokens`, además del catálogo de componentes de `apps/web/src/ui` (alias `@web`, en `vite.config.ts` y `tsconfig.json`). Por eso tiene la misma estética.
 - **Tiene propio** su login (aplicación de Auth0 aparte), su dominio y su proyecto de Cloudflare Pages.
 
-Las decisiones de seguridad están en [`Gateway/docs/ADR-002-Rol-Staff-Backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-Rol-Staff-Backoffice.md).
+Las decisiones de seguridad están en [`Gateway/docs/ADR-002-rol-staff-backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-rol-staff-backoffice.md).
 
 ## Estado
 
@@ -48,7 +48,7 @@ Otros comandos: `npm test -w @discordia/backoffice`, `npm run typecheck -w @disc
 
 ## Acceso
 
-1. **Login.** El mismo acceso que la web ([ADR-03](../../docs/ADR-03-Login-Backoffice.md)): email y contraseña en el formulario propio (grant *password-realm*) o Google, con una aplicación de Auth0 propia. La Action de login (`Gateway/auth0/post-login-action.js`) rechaza ahí a quien no es staff, así que un usuario común no obtiene un token para el backoffice.
+1. **Login.** El mismo acceso que la web ([ADR-003](../../docs/ADR-003-login-backoffice.md)): email y contraseña en el formulario propio (grant *password-realm*) o Google, con una aplicación de Auth0 propia. La Action de login (`Gateway/auth0/post-login-action.js`) rechaza ahí a quien no es staff, así que un usuario común no obtiene un token para el backoffice.
 2. **2FA.** Si la cuenta tiene activa la 2FA de Discordia (se activa desde los ajustes de la web), se pide el código antes de mostrar el backoffice. Si no se puede consultar, no se entra.
 3. **Token.** Se guarda solo en memoria. Con contraseña, al recargar se vuelve a pedir. Con Google, al recargar se renueva con la sesión de Auth0; si el navegador bloquea esa cookie, se vuelve a tocar Google y la redirección vuelve sin pedir nada.
 4. **Rol.** Con el token, el backoffice lee el rol del claim `https://discordia.app/role`. Si no es `staff`, muestra "Esta cuenta no es staff" y no muestra nada más.

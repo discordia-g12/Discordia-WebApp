@@ -3,7 +3,7 @@
  * exista, la función se ve con su forma final pero deshabilitada y con "próximamente". Al terminar una
  * etapa, se pasa a 'ready' acá y se conecta su hook de React Query.
  *
- * Cada endpoint nuevo sigue el checklist de Gateway/docs/ADR-002-Rol-Staff-Backoffice.md §4 (ruta de Kong
+ * Cada endpoint nuevo sigue el checklist de Gateway/docs/ADR-002-rol-staff-backoffice.md §4 (ruta de Kong
  * con validate("staff"), chequeo de rol en el servicio, auditoría y tests 401/403/200).
  */
 export type FeatureStatus = 'soon' | 'ready';

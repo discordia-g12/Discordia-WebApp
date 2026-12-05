@@ -6,7 +6,7 @@ import App from '../App';
 import type { AuthDriver } from '../auth/driver';
 import { setAuthDriver, useBackofficeSession } from '../auth/session';
 
-/** Acceso del backoffice (ADR-03): formulario propio, Google, recupero de contraseña y 2FA. */
+/** Acceso del backoffice (ADR-003): formulario propio, Google, recupero de contraseña y 2FA. */
 
 const tokenWith = (role: string) => ['e30', btoa(JSON.stringify({ sub: 'auth0|1', [ROLE_CLAIM]: role })), 'firma'].join('.');
 

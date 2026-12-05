@@ -67,7 +67,7 @@ export * from './admin/bannedWords';
 export * from './admin/serverEmojis';
 export * from './audit';
 
-// Búsqueda de mensajes de un servidor por texto y autor (ADR-04 de Chat-Engine)
+// Búsqueda de mensajes de un servidor por texto y autor (ADR-004 de Chat-Engine)
 export * from './search';
 
 // Backoffice de staff: estado de la plataforma (health checks agregados por el backend)

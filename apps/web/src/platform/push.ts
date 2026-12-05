@@ -1,7 +1,7 @@
 import { registerPushDevice, unregisterPushDevice } from '@discordia/core';
 
 /**
- * Web Push del navegador (ADR-08): service worker (public/sw.js), suscripción con la clave VAPID y registro en
+ * Web Push del navegador (ADR-008): service worker (public/sw.js), suscripción con la clave VAPID y registro en
  * Notification-Service. El permiso se pide solo desde el interruptor de Ajustes (gesto del usuario), nunca al
  * cargar. En iOS/iPadOS Safari solo hay push con la web instalada en la pantalla de inicio (PWA).
  */

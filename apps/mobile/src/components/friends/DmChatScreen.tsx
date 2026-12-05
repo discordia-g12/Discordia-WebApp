@@ -87,7 +87,7 @@ export default function DmChatScreen({ userId, inboxConnected, onBack, onOpenPro
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
   const [pinnedOpen, setPinnedOpen] = useState(false)
   const [levelOpen, setLevelOpen] = useState(false)
-  // Búsqueda dentro de la conversación (ADR-04 de Chat-Engine)
+  // Búsqueda dentro de la conversación (ADR-004 de Chat-Engine)
   const [searchOpen, setSearchOpen] = useState(false)
   // Mensaje fijado al que se está yendo (MessageList lo centra y lo marca)
   const [focusMessageId, setFocusMessageId] = useState<string | null>(null)

@@ -22,7 +22,7 @@ interface IconButtonProps {
 /**
  * Acción de un encabezado como ícono: un cuadrado del alto del encabezado (48, más que los 44 pt mínimos de
  * toque), separado del anterior por una línea fina. Mismo nombre y props que el de la web. Radio 0 y sin
- * sombras: la idea de Discord (acciones como íconos) sin su estética (ADR-02).
+ * sombras: la idea de Discord (acciones como íconos) sin su estética (ADR-002).
  */
 export function IconButton({ icon: Icon, label, onPress, pressed = false, disabled = false, badge, tone = 'default' }: IconButtonProps) {
   const styles = useStyles()

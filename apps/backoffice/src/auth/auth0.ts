@@ -5,7 +5,7 @@ import type { AuthDriver, StaffUser } from './driver';
 import { isSignedOutError } from './errors';
 
 /**
- * Login del backoffice (ADR-03): formulario propio con email y contraseña (grant password-realm, como la
+ * Login del backoffice (ADR-003): formulario propio con email y contraseña (grant password-realm, como la
  * web) o Google (redirección a Auth0 con la conexión de Google, que no muestra la pantalla de Auth0). Usa
  * su propia aplicación de Auth0: la Action de login rechaza ahí mismo a quien no es staff
  * (Gateway/auth0/post-login-action.js), así que un usuario común ni siquiera obtiene un token.

@@ -5,7 +5,7 @@ import { registerPushDevice, unregisterPushDevice } from '@discordia/core'
 /** Cuánto espera el cierre de sesión al DELETE del token antes de seguir igual. */
 export const UNREGISTER_TIMEOUT_MS = 3_000
 
-/** En primer plano no se muestra nada: la bandeja ya avisa (ADR-08). */
+/** En primer plano no se muestra nada: la bandeja ya avisa (ADR-008). */
 export function hideForegroundNotifications() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
