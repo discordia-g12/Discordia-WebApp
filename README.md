@@ -115,4 +115,6 @@ copias duplicadas de React): verificarlo con `npm ls react`.
 - [ADR-002: Lenguaje visual](docs/ADR-002-lenguaje-visual.md) — estética, tokens y catálogo compartido.
 - [ADR-003: Login del backoffice](docs/ADR-003-login-backoffice.md) — aplicación de Auth0 propia y acceso solo staff.
 - [ADR-004: Reacciones y catálogo de emojis](docs/ADR-004-reacciones-y-catalogo-de-emojis.md).
+- [ADR-005: Monorepo y core compartido](docs/ADR-005-monorepo-y-core-compartido.md) — workspaces, `@discordia/core` y adaptadores por plataforma.
+- [ADR-006: Cliente de tiempo real](docs/ADR-006-cliente-de-tiempo-real.md) — sockets de canal e inbox, reconexión y caché de React Query.
 - [e2e.md](e2e.md) — arquitectura y uso de los tests end-to-end.
