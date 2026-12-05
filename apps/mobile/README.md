@@ -90,7 +90,7 @@ Los agregan los config plugins al generar el build:
 ## Notificaciones push
 
 Lo que hace la app (`src/utils/push.ts`, `src/hooks/usePushNotifications.ts`, backend en el
-ADR-08 de Notification-Audit-Metrics-Service, `docs/ADR-08-Push.md`):
+ADR-008 de Notification-Audit-Metrics-Service, `docs/ADR-008-push.md`):
 
 - Al entrar con sesión pide permiso (una vez: si se negó para siempre no vuelve a preguntar), saca el Expo push
   token y lo registra con `POST /api/v1/notifications/push/devices`.

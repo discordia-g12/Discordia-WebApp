@@ -5,7 +5,7 @@
 **Contexto:**
 El backoffice (`apps/backoffice`, `backoffice.discordia.lol`) es una app aparte de la web y solo la usa el
 staff de la plataforma. Por qué es una app aparte, cómo se asigna el rol y quién autoriza qué está en
-[`Gateway/docs/ADR-002-Rol-Staff-Backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-Rol-Staff-Backoffice.md).
+[`Gateway/docs/ADR-002-rol-staff-backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-rol-staff-backoffice.md).
 Este ADR decide cómo inicia sesión.
 
 La primera versión redirigía a la pantalla de login de Auth0 (Universal Login). Funcionaba, pero se veía

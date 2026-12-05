@@ -7,7 +7,7 @@ Es una app aparte de la web, en el mismo monorepo:
 - **Comparte** con la web `@discordia/core` (rol del token, cliente de la API) y `@discordia/tokens`, además del catálogo de componentes de `apps/web/src/ui` (alias `@web`, en `vite.config.ts` y `tsconfig.json`). Por eso tiene la misma estética.
 - **Tiene propio** su login (aplicación de Auth0 aparte), su dominio y su proyecto de Cloudflare Pages.
 
-Las decisiones de seguridad están en [`Gateway/docs/ADR-002-Rol-Staff-Backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-Rol-Staff-Backoffice.md).
+Las decisiones de seguridad están en [`Gateway/docs/ADR-002-rol-staff-backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-rol-staff-backoffice.md).
 
 ## Estado
 
