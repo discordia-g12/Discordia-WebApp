@@ -5,12 +5,12 @@
 
 ## Contexto
 
-La voz usa LiveKit (ADR 0007 de org-docs): el voice-service firma un token y el cliente se conecta directo a
+La voz usa LiveKit (ADR 0007 general, en `discordia-orchestrator/docs/adr/`): el voice-service firma un token y el cliente se conecta directo a
 la SFU. En la web alcanza con `livekit-client`, porque el navegador trae WebRTC. En React Native hacen falta
 `@livekit/react-native` y `@livekit/react-native-webrtc`, que tienen código nativo.
 
-El equipo probaba la app con **Expo Go**, que solo trae los módulos nativos del SDK de Expo. El ADR 0009 de
-org-docs ya anticipaba que WebRTC iba a requerir un *development build*. Historias #1, #2, #3, #4, #16 y #22.
+El equipo probaba la app con **Expo Go**, que solo trae los módulos nativos del SDK de Expo. El ADR 0009 general ya
+anticipaba que WebRTC iba a requerir un *development build*. Historias #1, #2, #3, #4, #16 y #22.
 
 ## Decisión
 

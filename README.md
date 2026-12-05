@@ -1,7 +1,7 @@
 # Discordia-WebApp
 
 Clientes de Discordia: la web, el backoffice del staff y la app mobile, en un monorepo con npm workspaces.
-Cómo encajan con el backend: [arquitectura del sistema](https://github.com/discordia-g12/.github/blob/main/docs/architecture/system_architecture.md).
+Cómo encajan con el backend: [arquitectura del sistema](https://github.com/discordia-g12/discordia-orchestrator/blob/develop/docs/ARQUITECTURA.md).
 
 ![Servidor y chat en la web](docs/capturas/web-servidor-chat-claro.jpg)
 
