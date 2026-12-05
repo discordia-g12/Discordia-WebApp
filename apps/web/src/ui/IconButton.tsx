@@ -8,7 +8,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   /** Nombre accesible y tooltip: el ícono solo no dice qué hace. */
   label: string;
   onPress?: () => void;
-  /** Interruptor encendido (panel abierto, notificaciones silenciadas): bloque invertido, el acento de ADR-02. */
+  /** Interruptor encendido (panel abierto, notificaciones silenciadas): bloque invertido, el acento de ADR-002. */
   pressed?: boolean;
   /** Cantidad chica sobre el ícono (mensajes fijados). 0 o sin valor: no se muestra. */
   badge?: number;

@@ -4,7 +4,7 @@ import type { NotificationDestination } from '../notifications/display';
 import type { Conversation } from '../types';
 
 /**
- * Push (Notification-Service, ADR-08). Mobile registra el Expo push token; la web, la suscripción de Web Push.
+ * Push (Notification-Service, ADR-008). Mobile registra el Expo push token; la web, la suscripción de Web Push.
  * El backend manda siempre: cada app oculta el aviso si está en primer plano.
  */
 export type PushDevice =

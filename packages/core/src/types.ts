@@ -330,7 +330,7 @@ export interface MessageBackendPayload {
     imageUrl?: string;
     animated?: boolean;
   }>;
-  /** Fijado en el canal o DM (Chat-Engine ADR-05). Siempre viene, también en false. */
+  /** Fijado en el canal o DM (Chat-Engine ADR-005). Siempre viene, también en false. */
   pinned?: boolean;
   pinnedAt?: string | null;
   pinnedBy?: string | null;
@@ -440,7 +440,7 @@ export interface Message {
   mentions?: MessageMentions;
   replyToId?: string | null;
   replyTo?: MessageReplyPreview | null;
-  /** Respuesta de hilo: id del mensaje original. No aparece en el historial del canal (ADR-07 de Chat). */
+  /** Respuesta de hilo: id del mensaje original. No aparece en el historial del canal (ADR-007 de Chat). */
   threadParentId?: string;
   /** Mensaje original de un hilo con al menos una respuesta: cuántas y cuándo fue la última. */
   thread?: ThreadSummary;

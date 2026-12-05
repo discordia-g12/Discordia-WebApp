@@ -25,7 +25,7 @@ export interface AuthDriver {
   getToken(opts?: { forceRefresh?: boolean }): Promise<string>;
   getUser(): Promise<StaffUser>;
   /**
-   * Email y contraseña en el formulario propio (ADR-03). Devuelve el access token.
+   * Email y contraseña en el formulario propio (ADR-003). Devuelve el access token.
    *
    * @throws StaffOnlyError si la cuenta no es staff, EmailNotVerifiedError, AuthNetworkError o un Error con
    *   el mensaje genérico de credenciales incorrectas

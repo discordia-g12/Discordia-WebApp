@@ -8,7 +8,7 @@ export type NotificationReason = 'mention' | 'dm' | 'thread_reply' | 'message';
 export type NotificationLevel = 'all' | 'mentions' | 'none';
 export type NotificationScopeType = 'server' | 'channel' | 'thread';
 
-/** Un aviso de la bandeja (Notification-Service, ADR-07). */
+/** Un aviso de la bandeja (Notification-Service, ADR-007). */
 export interface AppNotification {
   id: string;
   reason: NotificationReason;

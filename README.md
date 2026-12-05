@@ -67,7 +67,7 @@ npm run build        # build de la web en dist/ (raíz, donde lo buscan Cloudfla
 
 Lenguaje visual propio, editorial / suizo: grilla de líneas finas, Schibsted Grotesk, radio 0, bloques negros
 invertidos y un degradé de cielo de fondo, con modo noche. Web y mobile comparten tokens y catálogo de
-componentes (mismos nombres y props). Decisiones: [ADR-02](docs/ADR-02-Lenguaje-Visual.md).
+componentes (mismos nombres y props). Decisiones: [ADR-002](docs/ADR-002-lenguaje-visual.md).
 
 | Acceso | Inicio | Modo noche |
 |---|---|---|
@@ -111,8 +111,8 @@ copias duplicadas de React): verificarlo con `npm ls react`.
 
 ## Documentación
 
-- [ADR-01: Voz en mobile](docs/ADR-01-Mobile-Voice.md) — development build, Expo Go y hooks propios de LiveKit.
-- [ADR-02: Lenguaje visual](docs/ADR-02-Lenguaje-Visual.md) — estética, tokens y catálogo compartido.
-- [ADR-03: Login del backoffice](docs/ADR-03-Login-Backoffice.md) — aplicación de Auth0 propia y acceso solo staff.
-- [ADR-04: Reacciones y catálogo de emojis](docs/ADR-04-Reacciones-y-Catalogo-Emojis.md).
+- [ADR-001: Voz en mobile](docs/ADR-001-voz-en-mobile.md) — development build, Expo Go y hooks compartidos con adaptador por plataforma.
+- [ADR-002: Lenguaje visual](docs/ADR-002-lenguaje-visual.md) — estética, tokens y catálogo compartido.
+- [ADR-003: Login del backoffice](docs/ADR-003-login-backoffice.md) — aplicación de Auth0 propia y acceso solo staff.
+- [ADR-004: Reacciones y catálogo de emojis](docs/ADR-004-reacciones-y-catalogo-de-emojis.md).
 - [e2e.md](e2e.md) — arquitectura y uso de los tests end-to-end.

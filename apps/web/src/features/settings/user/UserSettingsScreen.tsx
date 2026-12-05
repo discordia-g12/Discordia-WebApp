@@ -282,7 +282,7 @@ function NotificationsSection() {
   );
 }
 
-/** Web Push (ADR-08): avisos del sistema con la pestaña cerrada o sin foco. Con la app a la vista avisa la bandeja. */
+/** Web Push (ADR-008): avisos del sistema con la pestaña cerrada o sin foco. Con la app a la vista avisa la bandeja. */
 function PushCell() {
   const push = useWebPushToggle();
   return (

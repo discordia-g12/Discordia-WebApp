@@ -120,7 +120,7 @@ function slugify(text: string): string {
 
 /**
  * `metricas-<servidor>-<primer día>_<último día>.csv`, con los días que entran en el período (`to` es excluido),
- * igual que el nombre que propone Notification-Audit-Metrics (ADR-06), pero con el nombre del servidor.
+ * igual que el nombre que propone Notification-Audit-Metrics (ADR-006), pero con el nombre del servidor.
  */
 export function serverMetricsCsvFilename(serverName: string, range: ServerActivityRange, now = new Date()): string {
   const to = range.from && range.to ? new Date(range.to) : now;
@@ -131,7 +131,7 @@ export function serverMetricsCsvFilename(serverName: string, range: ServerActivi
 }
 
 /**
- * Las métricas del período como CSV (`?format=csv`, ADR-06 de Notification-Audit-Metrics). Mismos permisos
+ * Las métricas del período como CSV (`?format=csv`, ADR-006 de Notification-Audit-Metrics). Mismos permisos
  * que verlas; si alguna fuente no respondió, el backend contesta 503 en lugar de un archivo incompleto.
  */
 export async function exportServerActivityMetricsCsv(
