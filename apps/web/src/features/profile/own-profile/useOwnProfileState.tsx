@@ -32,7 +32,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
   const [bio, setBio] = useState(baseUser.bio || '');
   const [status, setStatus] = useState<Status>(baseUser.status || 'online');
   const [customStatus, setCustomStatus] = useState(baseUser.customStatus || '');
-  const [bannerColor, setBannerColor] = useState(baseUser.bannerColor || '#5865f2');
 
   // Avatar: el guardado viene del usuario; el elegido se sube recién al guardar y mientras tanto se
   // muestra su vista previa local
@@ -84,7 +83,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
     setBio(baseUser.bio || '');
     setStatus(baseUser.status || 'online');
     setCustomStatus(baseUser.customStatus || '');
-    setBannerColor(baseUser.bannerColor || '#5865f2');
     clearNewAvatar();
     setMode('view');
   };
@@ -100,7 +98,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
       bio: bio.trim(),
       status,
       customStatus: customStatus.trim(),
-      bannerColor,
     };
 
     const result = await (avatarFile ? onSave?.(updated, avatarFile) : onSave?.(updated));
@@ -133,8 +130,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
     setStatus,
     customStatus,
     setCustomStatus,
-    bannerColor,
-    setBannerColor,
     avatarUrl,
     avatarFile,
     avatarError,

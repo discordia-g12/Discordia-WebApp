@@ -19,8 +19,8 @@ describe('payments: textos e idempotencia', () => {
     expect(formatPoints(15000)).toBe('15.000');
   });
 
-  it('los emojis (sin backend) son el único beneficio próximamente', () => {
-    expect([...UPCOMING_BOOST_BENEFITS]).toEqual(['emoji_slots_20']);
+  it('ningún beneficio queda próximamente: los emojis ya los aplica Server-Roles', () => {
+    expect([...UPCOMING_BOOST_BENEFITS]).toEqual([]);
   });
 
   it('un 429 del gateway pide esperar, sin decir que se cobró', () => {

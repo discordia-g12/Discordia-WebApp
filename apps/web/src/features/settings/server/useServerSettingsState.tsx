@@ -70,12 +70,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
   const [newChannelType, setNewChannelType] = useState<ChannelType>('text');
   const [newChannelCategory, setNewChannelCategory] = useState(categories[0]?.id || 'cat-text');
 
-  // Moderation Tab States
-  const [explicitFilter, setExplicitFilter] = useState(true);
-  const [spamFilter, setSpamFilter] = useState(true);
-  const [requireEmail, setRequireEmail] = useState(true);
-  const [require2FA, setRequire2FA] = useState(false);
-
 
   // Mejoras: nivel, boostear y retirar son reales (BoostCells, Payments)
 
@@ -274,14 +268,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setNewChannelType,
     newChannelCategory,
     setNewChannelCategory,
-    explicitFilter,
-    setExplicitFilter,
-    spamFilter,
-    setSpamFilter,
-    requireEmail,
-    setRequireEmail,
-    require2FA,
-    setRequire2FA,
     handleIconUpload,
     handleRemoveIcon,
     iconBusy,
