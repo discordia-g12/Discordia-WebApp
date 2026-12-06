@@ -709,6 +709,11 @@
   cursor: pointer;
 }
 
+.emoji:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .emojiSuggestion {
   width: 20px;
   height: 20px;
