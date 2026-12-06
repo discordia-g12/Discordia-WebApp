@@ -15,7 +15,8 @@ describe('reportes', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     configureClient({ baseUrl: 'http://api.test', getToken: async () => 'token', onAuthFailure: () => {} });
-    fetchMock.mockResolvedValue(json({}));
+    // Una respuesta nueva por pedido: el cuerpo de una Response se lee una sola vez
+    fetchMock.mockImplementation(async () => json({}));
   });
 
   afterEach(() => {

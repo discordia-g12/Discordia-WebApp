@@ -54,7 +54,7 @@ describe('ReportModal (historia #62)', () => {
     expect(screen.getByRole('button', { name: 'Reportar /' }).matches(':disabled')).toBe(true);
 
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: '  spam  ' } });
-    expect(screen.getByText('7/500')).toBeTruthy();
+    expect(screen.getByText('8/500')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reportar /' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
