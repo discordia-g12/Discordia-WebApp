@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import {
+  attachmentLimitFor,
   canInChannel,
   canPinMessages,
   useAutoMarkChannelRead,
@@ -97,6 +98,7 @@ export function ChatPanel() {
       onPinMessage={actions.togglePin}
       pinnedMessages={pinnedMessages ?? []}
       canPinMessages={canPinMessages({ isDirect: false, canManageMessages })}
+      attachmentMaxBytes={attachmentLimitFor(currentServer?.boostLevel ?? 0)}
       onLoadUntilMessage={loadUntil}
       onOpenUserProfile={openUserProfile}
       onOpenThread={

@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import { IMAGE_UPLOAD_ACCEPT, imageFileError } from '@discordia/core';
+import { IMAGE_UPLOAD_ACCEPT, imageBlobContentError, imageFileError } from '@discordia/core';
 import type { User } from '../../types';
 import { ActionLink, BlockButton, Modal, ModalActions, ModalForm, SquareAvatar, UnderlineInput } from '../../ui';
 import styles from './CreateServerModal.module.css';
@@ -23,13 +23,14 @@ export function CreateServerModal({ currentUser, onClose, onCreateServer, onJoin
   const [iconError, setIconError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const pickIcon = (e: ChangeEvent<HTMLInputElement>) => {
+  const pickIcon = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // Permite volver a elegir el mismo archivo después de quitarlo
     e.target.value = '';
     if (!file) return;
 
-    const error = imageFileError(file);
+    // Tipo declarado y tamaño, y después el contenido real (sus primeros bytes)
+    const error = imageFileError(file) ?? (await imageBlobContentError(file));
     if (error) {
       setIconError(error);
       return;

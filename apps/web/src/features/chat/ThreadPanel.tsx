@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import {
+  attachmentLimitFor,
   canInChannel,
   errorMessageFor,
   isConversationId,
@@ -107,6 +108,8 @@ export function ThreadPanel({ thread }: { thread: OpenThread }) {
         canAddReactions={isDm || can('ADD_REACTIONS')}
         canPinMessages={false}
         pinnedMessages={[]}
+        // El límite de adjuntos del servidor del hilo (25 MB con nivel 2 de mejoras); en un DM, el de siempre
+        attachmentMaxBytes={attachmentLimitFor(!isDm && currentServer?.id === serverId ? currentServer?.boostLevel : 0)}
         writeBlock={isDm ? dmWriteBlock : writeBlock}
         onSendMessage={(content, attachment, replyToId) => {
           send(content, attachment, replyToId).catch((err) => showToast(errorMessageFor(err, SEND_ERRORS, 'No se pudo enviar la respuesta'), 'danger'));

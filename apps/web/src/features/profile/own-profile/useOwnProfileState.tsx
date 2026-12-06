@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { imageFileError } from '@discordia/core';
+import { imageBlobContentError, imageFileError } from '@discordia/core';
 import { User, Status } from '../../../types';
 import { ProfileMode } from './shared';
 
@@ -52,13 +52,14 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
   };
 
   // Avatar file upload handler
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // Permite volver a elegir el mismo archivo después de restablecer
     e.target.value = '';
     if (!file) return;
 
-    const error = imageFileError(file);
+    // Primero lo barato (tipo declarado y tamaño), después el contenido real: un archivo renombrado a .png no pasa
+    const error = imageFileError(file) ?? (await imageBlobContentError(file));
     if (error) {
       setAvatarError(error);
       return;

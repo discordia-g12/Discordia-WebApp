@@ -23,6 +23,8 @@ import {
   toggleReactionLocally,
   type CustomReactionEmoji,
   validateAttachmentFile,
+  attachmentBlobContentError,
+  ATTACHMENT_MAX_BYTES,
   uploadAttachment,
   type PickedMention,
 } from '@discordia/core';
@@ -105,6 +107,11 @@ export interface ChatViewStateOptions {
   pinnedMessages?: Message[];
   /** Si el usuario puede fijar acá (canPinMessages de core). Por defecto sí, para el modo local. */
   canPinMessages?: boolean;
+  /**
+   * Tamaño máximo de un adjunto: el del servidor del canal (attachmentLimitFor de core, 25 MB con nivel 2 de
+   * mejoras). Por defecto 10 MB, el de los DMs.
+   */
+  attachmentMaxBytes?: number;
 }
 
 /**
@@ -126,6 +133,7 @@ export function useChatViewState({
   onPinMessage,
   pinnedMessages: serverPinnedMessages,
   canPinMessages = true,
+  attachmentMaxBytes = ATTACHMENT_MAX_BYTES,
 }: ChatViewStateOptions) {
   // Inicialización de mensajes locales
   const initialList = useMemo(() => {
@@ -534,15 +542,14 @@ export function useChatViewState({
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const error = validateAttachmentFile({
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    });
+    // Extensión, tipo declarado y tamaño; después, el contenido real (un .exe renombrado a .png no pasa)
+    const error =
+      validateAttachmentFile({ name: file.name, type: file.type, size: file.size }, attachmentMaxBytes) ??
+      (await attachmentBlobContentError(file, file.name));
 
     if (error) {
       showToast(error, 'danger');

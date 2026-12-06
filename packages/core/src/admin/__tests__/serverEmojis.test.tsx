@@ -120,6 +120,25 @@ describe('useServerEmojisAdmin', () => {
     expect(result.current.canUpload).toBe(false);
   });
 
+  it('con los primeros bytes, rechaza un archivo que se llama .png pero no es una imagen', async () => {
+    const { result } = renderAdmin();
+    await waitFor(() => expect(result.current.emojisQuery.isSuccess).toBe(true));
+
+    let ok = true;
+    act(() => {
+      // Un ejecutable de Windows ("MZ") renombrado
+      ok = result.current.chooseImage(png('falso.png', { head: new Uint8Array([0x4d, 0x5a, 0x90, 0x00]) }));
+    });
+    expect(ok).toBe(false);
+    expect(result.current.error).toBe('El archivo no es una imagen PNG, WebP o GIF.');
+
+    act(() => {
+      ok = result.current.chooseImage(png('real.png', { head: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }));
+    });
+    expect(ok).toBe(true);
+    expect(result.current.error).toBeNull();
+  });
+
   it('no deja subir con un nombre inválido', async () => {
     const { result } = renderAdmin();
     await waitFor(() => expect(result.current.emojisQuery.isSuccess).toBe(true));

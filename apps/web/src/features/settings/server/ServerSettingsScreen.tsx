@@ -26,6 +26,7 @@ import {
   useDeleteCategoryMutation,
   useDeleteChannelMutation,
   useServerBoostQuery,
+  readFileHead,
 } from '@discordia/core';
 import type { MemberActions, OverrideState, ServerEmoji } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
@@ -1243,12 +1244,14 @@ function EmojisSection({ serverId }: { serverId: string }) {
     };
   }, [previewUri]);
 
-  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // Permite volver a elegir el mismo archivo
     event.target.value = '';
     if (!file) return;
-    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file) });
+    // Los primeros bytes, para revisar que sea de verdad PNG, WebP o GIF. Si no se pueden leer, revisa el backend
+    const head = await readFileHead(file).catch(() => undefined);
+    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file), head });
   };
 
   const counter = e.emojisQuery.isSuccess ? ` — ${e.emojis.length} / ${e.limit}` : '';

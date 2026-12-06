@@ -91,6 +91,7 @@ import {
   SUSPENDED_SERVER_TITLE,
   type MessageAttachment,
   type CustomReactionEmoji,
+  attachmentLimitFor,
 } from '@discordia/core'
 
 /** Lo que se ve en Servidores: la lista de canales, o un canal abierto a pantalla completa. */
@@ -603,7 +604,9 @@ export default function MobileShell() {
   }
 
   const handlePickAttachment = async () => {
-    const picked = await pickAttachment()
+    // El límite de adjuntos es el del servidor (25 MB con nivel 2 de mejoras); un hilo de un DM, el de siempre
+    const inDmThread = openThread !== null && isConversationId(openThread.channelId)
+    const picked = await pickAttachment(attachmentLimitFor(inDmThread ? 0 : server?.boostLevel))
     if (picked) setPendingAttachment(picked)
   }
 
