@@ -207,7 +207,7 @@ describe('Expedientes de investigación', () => {
     await openSofi();
 
     expect(await screen.findByText('Tu cuenta no tiene permisos de staff: el servidor rechazó el pedido.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Reintentar/ })).toBeNull();
   });
 
   it('error del servidor: lo dice y deja reintentar', async () => {
@@ -216,7 +216,7 @@ describe('Expedientes de investigación', () => {
 
     expect(await screen.findByText('No pudimos abrir el expediente.')).toBeTruthy();
     routes['/api/v1/admin/cases/users/auth0%7C1'] = () => json(USER_CASE);
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Reintentar/ }));
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Expediente de Sofi (@sofi)' })).toBeTruthy());
   });
