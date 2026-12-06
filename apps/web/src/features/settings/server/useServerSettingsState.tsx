@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Server, Channel, User, ChannelType } from '../../../types';
 import {
+  imageBlobContentError,
   imageFileError,
   serverBannerErrorMessage,
   serverIconErrorMessage,
@@ -86,7 +87,9 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     if (!file || iconBusy) return;
 
     // Con nivel 1 de mejoras el ícono puede ser animado (GIF)
-    const error = imageFileError(file, { allowAnimated: serverState.boostLevel >= 1 });
+    const animated = { allowAnimated: serverState.boostLevel >= 1 };
+    // Tipo declarado y tamaño, y después el contenido real (sus primeros bytes)
+    const error = imageFileError(file, animated) ?? (await imageBlobContentError(file, animated));
     if (error) {
       setIconError(error);
       return;
@@ -124,7 +127,7 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     e.target.value = '';
     if (!file || bannerBusy) return;
 
-    const error = imageFileError(file);
+    const error = imageFileError(file) ?? (await imageBlobContentError(file));
     if (error) {
       setBannerError(error);
       return;

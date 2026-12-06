@@ -1,6 +1,13 @@
 import { Platform } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { emojiFileError, imageFileError, type UploadableFile } from '@discordia/core'
+import {
+  emojiContentError,
+  emojiFileError,
+  imageContentError,
+  imageFileError,
+  type UploadableFile,
+} from '@discordia/core'
+import { readUriHead } from './fileHead'
 
 /** Imagen elegida de la galería, lista para la vista previa (uri) y para subir (toUploadFile). */
 export interface PickedImage {
@@ -44,7 +51,8 @@ export function pickServerIconImage(defaultName: string, { allowAnimated }: { al
       quality: 1,
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
     },
-    file => imageFileError(file, { allowAnimated: true })
+    file => imageFileError(file, { allowAnimated: true }),
+    head => imageContentError(head, { allowAnimated: true })
   )
 }
 
@@ -68,7 +76,8 @@ export function pickEmojiImage(defaultName: string): Promise<PickResult> {
       quality: 1,
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
     },
-    emojiFileError
+    emojiFileError,
+    emojiContentError
   )
 }
 
@@ -76,7 +85,9 @@ async function pickImage(
   defaultName: string,
   crop: Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'>,
   extra: Pick<ImagePicker.ImagePickerOptions, 'quality' | 'preferredAssetRepresentationMode'> = { quality: 0.8 },
-  validate: (file: { type?: string; size: number }) => string | null = file => imageFileError(file)
+  validate: (file: { type?: string; size: number }) => string | null = file => imageFileError(file),
+  // El contenido real (primeros bytes): una foto renombrada o un archivo que no es imagen no se manda
+  validateContent: (head: Uint8Array) => string | null = head => imageContentError(head)
 ): Promise<PickResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
   if (!permission.granted) return { error: 'Necesitamos acceso a tus fotos para elegir una imagen.' }
@@ -95,6 +106,10 @@ async function pickImage(
   const mimeType = asset.mimeType || MIME_BY_EXTENSION[extension] || ''
   const error = validate({ type: mimeType, size: asset.fileSize ?? 0 })
   if (error) return { error }
+  // Si no se pudieron leer los bytes, pasa: el backend vuelve a revisar el contenido
+  const head = await readUriHead(asset.uri, asset.file)
+  const contentError = head ? validateContent(head) : null
+  if (contentError) return { error: contentError }
 
   return {
     image: {
