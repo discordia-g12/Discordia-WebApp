@@ -42,17 +42,6 @@
   outline: var(--space-1) solid var(--color-background);
 }
 
-.premium {
-  margin: 0;
-  padding: 0 var(--space-1);
-  font-size: var(--font-label-size);
-  font-weight: 700;
-  letter-spacing: var(--font-label-letter-spacing);
-  text-transform: uppercase;
-  background: var(--color-inverse-background);
-  color: var(--color-inverse-text);
-}
-
 .cardName {
   margin: 0;
   font-size: var(--font-heading-size);

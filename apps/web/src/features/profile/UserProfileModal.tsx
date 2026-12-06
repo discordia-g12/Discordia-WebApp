@@ -11,6 +11,7 @@ import { ActionLink, EmptyState, Modal, ModalActions, ServerIcon, Skeleton, Squa
 import { openDirectChat } from '../friends/openDirectChat';
 import { profileToUser } from '../friends/profileUser';
 import { relationshipLinks, useRelationshipActions } from '../friends/useRelationshipActions';
+import { PremiumBadge } from './PremiumBadge';
 import styles from './UserProfileModal.module.css';
 
 export interface UserProfileModalProps {
@@ -99,7 +100,7 @@ function LoadedProfile({
           <SquareAvatar user={user} size={80} status={user.status} />
         </div>
         <p className={styles.status}>{user.customStatus || (user.status === 'online' ? 'Conectado' : 'Desconectado')}/</p>
-        {premium?.premium && <p className={styles.premium}>premium/</p>}
+        {premium?.premium && <PremiumBadge className={styles.premium} />}
       </div>
 
       <section className={styles.section} aria-label="Sobre mí">

@@ -34,6 +34,12 @@ export const palette = {
   green700: '#15803d',
   /** Verde de "hablando" de noche: brillante, se ve sobre la noche y sobre fotos o video. */
   green400: '#4ade80',
+  /** Dorado de Premium: el único brillo cálido de la paleta, reservado para la insignia. */
+  gold400: '#e3b341',
+  /** Dorado oscuro: borde de la insignia de día (el dorado solo no se distingue del papel). */
+  gold800: '#8a6400',
+  /** Tinta sobre el dorado. */
+  goldInk: '#1f1600',
 } as const;
 
 export interface SemanticColors {
@@ -71,6 +77,10 @@ export interface SemanticColors {
   speaking: string;
   /** Texto que tiene que llamar la atención (resumen de un hilo, a quién se responde). AA texto normal. */
   accent: string;
+  /** Insignia de Premium: fondo dorado, su texto y su borde (3:1 sobre todo el fondo). Solo para eso. */
+  premium: string;
+  onPremium: string;
+  premiumLine: string;
 }
 
 export const colors: Record<ColorScheme, SemanticColors> = {
@@ -92,6 +102,9 @@ export const colors: Record<ColorScheme, SemanticColors> = {
     skyDecoration: palette.sky100,
     speaking: palette.green700,
     accent: palette.sky700,
+    premium: palette.gold400,
+    onPremium: palette.goldInk,
+    premiumLine: palette.gold800,
   },
   dark: {
     background: palette.night900,
@@ -111,5 +124,8 @@ export const colors: Record<ColorScheme, SemanticColors> = {
     skyDecoration: palette.slate800,
     speaking: palette.green400,
     accent: palette.sky100,
+    premium: palette.gold400,
+    onPremium: palette.goldInk,
+    premiumLine: palette.gold400,
   },
 };
