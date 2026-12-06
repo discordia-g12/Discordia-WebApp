@@ -71,6 +71,7 @@ describe('reportes', () => {
       'Solo los miembros del servidor pueden reportar.',
     );
     expect(reportErrorMessage(new NetworkError(), 'user')).toMatch(/No pudimos conectar/);
+    expect(reportErrorMessage(new ApiError({ status: 429, title: 'x' }), 'message')).toMatch(/muchos reportes seguidos/);
     expect(reportQueueErrorMessage(new ApiError({ status: 409, title: 'x' }), 'review')).toBe(
       'Otro moderador ya revisó este reporte.',
     );

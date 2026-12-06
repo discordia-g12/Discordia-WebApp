@@ -152,6 +152,8 @@ export function reportErrorMessage(error: unknown, targetType: ReportTargetType)
       }
       case 403:
         return 'Solo los miembros del servidor pueden reportar.';
+      case 429:
+        return 'Hiciste muchos reportes seguidos. Probá de nuevo en unos minutos.';
       case 404:
         return targetType === 'message' ? 'Ese mensaje ya no existe.' : 'Ese usuario ya no es miembro del servidor.';
     }

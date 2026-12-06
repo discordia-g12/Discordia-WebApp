@@ -225,6 +225,10 @@ describe('Expedientes de investigación', () => {
     expect(screen.getByRole('region', { name: 'Moderación en el servidor' })).toBeTruthy();
     const reports = screen.getByRole('region', { name: 'Reportes en el servidor' });
     expect(within(reports).getByText(/^a auth0\|1 · reportó auth0\|2 · motivo: spam/)).toBeTruthy();
+
+    // Desde el reporte, al expediente del reportado
+    fireEvent.click(within(reports).getByRole('button', { name: 'Abrir el expediente de auth0|1' }));
+    expect(await screen.findByRole('region', { name: 'Expediente de Sofi (@sofi)' })).toBeTruthy();
   });
 
   it('403: dice que no es staff y no ofrece reintentar', async () => {

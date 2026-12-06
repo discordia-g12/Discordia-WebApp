@@ -188,10 +188,13 @@ function ReportsCell({
   title,
   reports,
   describe,
+  link,
 }: {
   title: string;
   reports: CaseReports | null;
   describe: (report: ServerReport) => string;
+  /** Acceso directo desde cada reporte a otro expediente (el del reportado, o el del servidor donde pasó). */
+  link: { label: string; ariaLabel: (report: ServerReport) => string; onOpen: (report: ServerReport) => void };
 }) {
   return (
     <Cell title={title} wide>
@@ -223,7 +226,11 @@ function ReportsCell({
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-              />
+              >
+                <ActionLink onPress={() => link.onOpen(report)} aria-label={link.ariaLabel(report)}>
+                  {link.label}
+                </ActionLink>
+              </Row>
             </li>
           ))}
         </ul>
@@ -429,6 +436,11 @@ function UserCase({ userId, onOpenServer }: { userId: string; onOpenServer: (ser
         title="Reportes recibidos"
         reports={file.reports}
         describe={(report) => `en ${serverNames.get(report.serverId) ?? report.serverId} · reportó ${report.reporterId}`}
+        link={{
+          label: 'ver servidor',
+          ariaLabel: (report) => `Abrir el expediente del servidor ${serverNames.get(report.serverId) ?? report.serverId}`,
+          onOpen: (report) => onOpenServer(report.serverId),
+        }}
       />
 
       <ModerationCell
@@ -574,6 +586,11 @@ function ServerCase({ serverId, onOpenUser }: { serverId: string; onOpenUser: (u
         title="Reportes en el servidor"
         reports={file.reports}
         describe={(report) => `a ${report.targetUserId} · reportó ${report.reporterId}`}
+        link={{
+          label: 'ver reportado',
+          ariaLabel: (report) => `Abrir el expediente de ${report.targetUserId}`,
+          onOpen: (report) => onOpenUser(report.targetUserId),
+        }}
       />
 
       <ModerationCell
