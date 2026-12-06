@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { useMySubscriptionQuery } from '@discordia/core';
 import { AnimatePresence } from 'motion/react';
 import { useUIStore } from './uiStore';
 import { useCurrentServer } from '../features/servers/useCurrentServer';
@@ -34,6 +35,8 @@ export function FullScreenViews() {
   const { currentServer } = useCurrentServer();
   const currentUser = useCurrentUser();
   const saveProfile = useSaveOwnProfile();
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium
+  const premium = Boolean(useMySubscriptionQuery().data);
   const updateServer = useUpdateServer();
   const canInvite = useCanInCurrentServer()('CREATE_INSTANT_INVITE');
   const close = () => setAppView('chat');
@@ -71,7 +74,7 @@ export function FullScreenViews() {
       )}
       {appView === 'own-profile' && (
         <Suspense key="own-profile" fallback={null}>
-          <OwnProfileScreen currentUser={currentUser} onBack={close} onSave={saveProfile} />
+          <OwnProfileScreen currentUser={currentUser} premium={premium} onBack={close} onSave={saveProfile} />
         </Suspense>
       )}
     </AnimatePresence>

@@ -61,6 +61,7 @@ export function OwnProfileScreen(props: OwnProfileViewProps) {
               @{user.username} · {STATUS_LABEL[s.status]}/
             </p>
             {s.customStatus && <p className={styles.cardStatus}>{s.customStatus}</p>}
+            {props.premium && <p className={styles.premium}>premium/</p>}
             <p className={styles.cardLabel}>Sobre mí /</p>
             <p className={styles.cardBio}>{s.bio || '/ todavía no escribiste nada.'}</p>
           </div>

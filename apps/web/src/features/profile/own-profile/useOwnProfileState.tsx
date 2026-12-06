@@ -6,6 +6,8 @@ import { ProfileMode } from './shared';
 /** Lo que recibe la pantalla del perfil propio. */
 export interface OwnProfileViewProps {
   currentUser?: User;
+  /** Si tiene Premium: muestra la insignia en la vista previa, como la ven los demás. */
+  premium?: boolean;
   onBack?: () => void;
   /**
    * Guarda el perfil; `avatarFile` llega solo si se eligió un avatar nuevo. Si devuelve (o resuelve)
