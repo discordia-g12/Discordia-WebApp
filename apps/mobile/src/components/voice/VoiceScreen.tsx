@@ -100,9 +100,6 @@ export default function VoiceScreen({ channelName, serverName, connectionState, 
             <Pressable onPress={onInvite} accessibilityRole="button" accessibilityLabel="Invitar a la llamada" hitSlop={8}>
               <Text bold>Invitar a la llamada +</Text>
             </Pressable>
-            <Text variant="meta" tone="muted">
-              Elegir actividad / próximamente
-            </Text>
           </View>
         )}
       </ScrollView>

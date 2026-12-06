@@ -1,9 +1,8 @@
 import { IMAGE_UPLOAD_ACCEPT } from '@discordia/core';
 import type { Status } from '../../../types';
 import { ActionLink, BlockButton, SquareAvatar, UnderlineInput } from '../../../ui';
-import { Choice, SettingsCell, SettingsScreen, SoonFieldset } from '../../settings/SettingsScreen';
+import { Choice, SettingsCell, SettingsScreen } from '../../settings/SettingsScreen';
 import type { OwnProfileViewProps } from './useOwnProfileState';
-import { PRESET_BANNER_COLORS } from './shared';
 import { useOwnProfileState } from './useOwnProfileState';
 import styles from './OwnProfileScreen.module.css';
 
@@ -44,16 +43,15 @@ export function OwnProfileScreen(props: OwnProfileViewProps) {
           </div>
         </div>
       }
-      sections={[{ id: 'profile', label: 'Perfil', items: ['Vista previa', 'Avatar y banner', 'Nombre y bio', 'Estado'] }]}
+      sections={[{ id: 'profile', label: 'Perfil', items: ['Vista previa', 'Avatar', 'Nombre y bio', 'Estado'] }]}
       active="profile"
       onSelect={() => {}}
       onClose={() => props.onBack?.()}
     >
       <SettingsCell title="Vista previa">
         <article className={styles.card} aria-label="Así ven tu perfil">
-          {/* Sin banner guardado, la franja neutra del tema (el estado arranca con el azul de Discord, que es
-              el valor por defecto del diseño anterior) */}
-          <div className={styles.banner} style={user.bannerColor ? { background: s.bannerColor } : undefined} />
+          {/* Sin banner guardado (el perfil de usuario no tiene banner editable), la franja neutra del tema */}
+          <div className={styles.banner} style={user.bannerColor ? { background: user.bannerColor } : undefined} />
           <div className={styles.cardBody}>
             <SquareAvatar user={{ ...user, displayName: s.displayName || user.displayName, avatar: s.avatarUrl }} size="lg" status={s.status} />
             <p className={styles.cardName}>{s.displayName || 'Sin nombre'}</p>
@@ -91,31 +89,6 @@ export function OwnProfileScreen(props: OwnProfileViewProps) {
           / {s.avatarError ?? (s.avatarFile ? 'Se sube al guardar.' : 'JPEG, PNG o WebP, hasta 5 MB. Se recorta al centro.')}
         </p>
 
-        <SoonFieldset note="El banner todavía no se guarda en el servidor.">
-          <p className={styles.fieldLabel}>banner</p>
-          <div className={styles.swatches} role="radiogroup" aria-label="Color del banner">
-            {PRESET_BANNER_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                role="radio"
-                aria-checked={s.bannerColor === color}
-                aria-label={color}
-                className={styles.swatch}
-                style={{ background: color }}
-                onClick={() => s.setBannerColor(color)}
-              />
-            ))}
-            <input
-              type="color"
-              aria-label="Otro color de banner"
-              className={styles.colorInput}
-              value={s.bannerColor}
-              onChange={(e) => s.setBannerColor(e.target.value)}
-            />
-          </div>
-        </SoonFieldset>
-
         <UnderlineInput
           label="nombre visible"
           required
@@ -126,7 +99,6 @@ export function OwnProfileScreen(props: OwnProfileViewProps) {
         />
         <UnderlineInput label="sobre mí" value={s.bio} maxLength={190} onChange={(e) => s.setBio(e.target.value)} hint={`${s.bio.length}/190`} />
         <Choice label="Estado" options={STATUS_OPTIONS} value={s.status === 'offline' ? 'invisible' : s.status} onChange={s.setStatus} />
-        <p className={styles.meta}>/ La presencia vale para esta sesión: todavía no se guarda en el servidor.</p>
         <UnderlineInput
           label="estado personalizado"
           value={s.customStatus}

@@ -75,8 +75,11 @@ export interface BoostBenefit {
   upcoming: boolean;
 }
 
-/** Beneficios que todavía no aplica ningún servicio: los emojis personalizados no tienen backend. */
-export const UPCOMING_BOOST_BENEFITS: ReadonlySet<string> = new Set(['emoji_slots_20']);
+/**
+ * Beneficios que todavía no aplica ningún servicio. Hoy ninguno: los 20 emojis del nivel 1 ya los aplica
+ * Server-Roles (emoji_slots). Si Payments suma un beneficio antes que su backend, va acá.
+ */
+export const UPCOMING_BOOST_BENEFITS: ReadonlySet<string> = new Set();
 
 export interface BoostLevelInfo {
   level: number;

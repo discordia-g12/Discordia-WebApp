@@ -96,7 +96,6 @@ function AccountSection({ s }: { s: UserSettingsState }) {
 
       <SettingsCell title="Estado">
         <Choice label="Estado" options={STATUS_OPTIONS} value={s.status === 'offline' ? 'invisible' : s.status} onChange={s.setStatus} />
-        <p className={styles.note}>/ La presencia vale para esta sesión: todavía no se guarda en el servidor. El estado personalizado sí.</p>
         <UnderlineInput
           label="estado personalizado"
           value={s.customStatus}

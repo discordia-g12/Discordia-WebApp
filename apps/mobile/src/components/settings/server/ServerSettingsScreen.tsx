@@ -38,8 +38,7 @@ export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 
 type Section = ServerSettingsSection
 
 // Las secciones que tienen backend: canales se maneja desde la barra de canales, las notificaciones del
-// servidor desde su menú (NotificationLevelModal), y los filtros de moderación todavía no se guardan (en la web,
-// "próximamente"). Mejoras la ve cualquier miembro: todos pueden boostear
+// servidor desde su menú (NotificationLevelModal). Mejoras la ve cualquier miembro: todos pueden boostear
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen' },
   { id: 'roles', label: 'Roles' },

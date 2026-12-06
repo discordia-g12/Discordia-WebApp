@@ -99,14 +99,6 @@ describe('OwnProfileScreen (rediseño)', () => {
     expect(screen.queryByRole('button', { name: '_restablecer' })).toBeNull();
   });
 
-  it('el banner todavía no se guarda: queda deshabilitado con la aclaración', () => {
-    render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={vi.fn()} />);
-
-    const banner = screen.getByRole('radiogroup', { name: 'Color del banner' });
-    expect(within(banner).getAllByRole('radio').every((r) => r.matches(':disabled'))).toBe(true);
-    expect(screen.getByText('/ El banner todavía no se guarda en el servidor.')).toBeTruthy();
-  });
-
   it('se cierra con la ×', () => {
     const onBack = vi.fn();
     render(<OwnProfileScreen currentUser={me} onBack={onBack} onSave={vi.fn()} />);
