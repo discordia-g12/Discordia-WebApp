@@ -63,6 +63,8 @@ export interface UIState {
   openThread: OpenThread | null;
   /** Canal de texto o conversación en pantalla (el chat montado): no suma no leídos y se marca al leerlo. */
   readingChannelId: string | null;
+  /** Mensaje al que ir al abrir su canal (un resultado de la búsqueda): lo consume ChatPanel. */
+  pendingJump: { channelId: string; messageId: string } | null;
 
   // ── Modales ──
   activeModal: Modal;
@@ -87,6 +89,7 @@ export interface UIState {
   closeMemberOverlay: () => void;
   setOpenThread: (thread: OpenThread | null) => void;
   setReadingChannelId: (id: string | null) => void;
+  setPendingJump: (jump: { channelId: string; messageId: string } | null) => void;
 
   setActiveModal: (modal: Modal) => void;
   setSelectedProfileUserId: (id: string | null) => void;
@@ -121,6 +124,7 @@ export const useUIStore = create<UIState>((set) => ({
   isMemberOverlayOpen: false,
   openThread: null,
   readingChannelId: null,
+  pendingJump: null,
 
   activeModal: null,
   selectedProfileUserId: null,
@@ -156,6 +160,7 @@ export const useUIStore = create<UIState>((set) => ({
   closeMemberOverlay: () => set({ isMemberOverlayOpen: false }),
   setOpenThread: (openThread) => set({ openThread }),
   setReadingChannelId: (readingChannelId) => set({ readingChannelId }),
+  setPendingJump: (pendingJump) => set({ pendingJump }),
 
   setActiveModal: (activeModal) => set({ activeModal }),
   setSelectedProfileUserId: (selectedProfileUserId) => set({ selectedProfileUserId }),

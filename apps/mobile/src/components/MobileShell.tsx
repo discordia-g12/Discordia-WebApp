@@ -1280,8 +1280,11 @@ export default function MobileShell() {
           channels={allChannels}
           onClose={() => setMessageSearchOpen(false)}
           onOpenMessage={message => {
-            const target = allChannels.find(c => c.id === message.channelId)
-            if (target) handleSelectChannel(target)
+            if (!allChannels.some(c => c.id === message.channelId)) return
+            // Sin fetchChannelMessages (pisaría las páginas que trae el salto): loadChannelMessagesUntil carga lo que falte
+            selectChannel(message.channelId)
+            setScreen('chat')
+            void handleJumpToMessage(message)
           }}
         />
       )}

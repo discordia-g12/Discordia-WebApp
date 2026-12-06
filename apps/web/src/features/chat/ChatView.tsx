@@ -104,6 +104,9 @@ export interface ChatViewProps {
    * fijado que no está cargado. Sin esto solo se puede ir a los cargados.
    */
   onLoadUntilMessage?: (messageId: string) => Promise<boolean>;
+  /** Ir a este mensaje en cuanto cargue el canal (un resultado de la búsqueda); después se llama a onJumpHandled. */
+  jumpToMessageId?: string | null;
+  onJumpHandled?: () => void;
   /** Callback para abrir el perfil del usuario clicado. */
   onOpenUserProfile?: (userId: string) => void;
   /** Callback para mostrar u ocultar la barra lateral de miembros. */
@@ -419,6 +422,13 @@ export function ChatView(props: ChatViewProps) {
     loadUntil: props.onLoadUntilMessage,
     release: stick.release,
   });
+  const { jumpToMessageId, onJumpHandled } = props;
+  const { jumpTo } = jump;
+  useEffect(() => {
+    if (!jumpToMessageId || isLoading) return;
+    void jumpTo(jumpToMessageId);
+    onJumpHandled?.();
+  }, [jumpToMessageId, isLoading, jumpTo, onJumpHandled]);
   const names = useMentionNames(users, props.mentionables?.roles);
   const myRoleIds = props.mentionables?.myRoleIds;
   // Chat para el que se abrió la búsqueda del DM: al cambiar de conversación deja de estar abierta sola

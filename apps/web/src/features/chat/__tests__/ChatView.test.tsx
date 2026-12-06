@@ -62,6 +62,17 @@ describe('ChatView (rediseño)', () => {
     expect(screen.getByText('m!skip')).toBeTruthy();
   });
 
+  it('va al mensaje pedido (resultado de la búsqueda) recién cuando el canal cargó', () => {
+    const onJumpHandled = vi.fn();
+    const props = { channel, users, currentUserId: 'me', jumpToMessageId: 'm2', onJumpHandled };
+    const { rerender } = render(<ChatView {...props} messages={[]} isLoading />);
+    expect(onJumpHandled).not.toHaveBeenCalled();
+
+    rerender(<ChatView {...props} messages={MESSAGES} />);
+    expect(onJumpHandled).toHaveBeenCalled();
+    expect(document.querySelector('[data-message-id="m2"]')!.className).toContain('highlighted');
+  });
+
   it('muestra la respuesta con la cita y las reacciones, y alterna la reacción propia', () => {
     const onToggleReaction = vi.fn();
     render(<ChatView channel={channel} messages={MESSAGES} users={users} currentUserId="me" onToggleReaction={onToggleReaction} />);

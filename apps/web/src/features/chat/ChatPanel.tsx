@@ -32,6 +32,7 @@ export function ChatPanel() {
   const isMemberListOpen = useUIStore((s) => (compact ? s.isMemberOverlayOpen : s.isMemberListOpen));
   const toggleMemberList = useUIStore((s) => s.toggleMemberList);
   const setActiveModal = useUIStore((s) => s.setActiveModal);
+  const pendingJump = useUIStore((s) => s.pendingJump);
   const currentUser = useCurrentUser();
   const { usersMap } = useUsers();
   const channelId = selectedServerId !== 'home' ? selectedChannelId : null;
@@ -103,6 +104,8 @@ export function ChatPanel() {
       canPinMessages={canPinMessages({ isDirect: false, canManageMessages })}
       attachmentMaxBytes={attachmentLimitFor(currentServer?.boostLevel ?? 0, premium)}
       onLoadUntilMessage={loadUntil}
+      jumpToMessageId={pendingJump?.channelId === channelId ? pendingJump.messageId : null}
+      onJumpHandled={() => useUIStore.getState().setPendingJump(null)}
       onOpenUserProfile={openUserProfile}
       onOpenThread={
         channelId

@@ -395,7 +395,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [token],
   )
 
-  // Ir a un fijado: el loop es el de core (loadUntilMessage). Las páginas se juntan acá y se agregan de una vez,
+  // Ir a un fijado o a un resultado de la búsqueda: el loop es el de core (loadUntilMessage). Las páginas se juntan acá y se agregan de una vez,
   // porque messagesRef recién se actualiza en el render siguiente
   const loadChannelMessagesUntil = useCallback(
     async (channelId: string, messageId: string) => {
@@ -406,8 +406,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const found = await loadUntilMessage({
         isLoaded: () => loaded.some(m => m.id === messageId) || fetched.some(m => m.id === messageId),
         loadOlder: async () => {
-          if (!cursor) return (hasMore = false)
-          const page = await getMessages(channelId, { before: cursor })
+          // Canal nunca abierto (nada cargado): la primera vuelta trae la última página
+          if (!cursor && (loaded.length > 0 || fetched.length > 0)) return (hasMore = false)
+          const page = await getMessages(channelId, cursor ? { before: cursor } : {})
           fetched.unshift(...page.map(m => ({ ...m, status: 'sent' as const })))
           cursor = page[0]?.id
           hasMore = page.length >= MESSAGES_PAGE_SIZE
