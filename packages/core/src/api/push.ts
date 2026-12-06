@@ -53,7 +53,7 @@ export async function getVapidPublicKey(): Promise<string | null> {
   return typeof res?.publicKey === 'string' && res.publicKey ? res.publicKey : null;
 }
 
-const REASONS: NotificationReason[] = ['mention', 'dm', 'thread_reply', 'message'];
+const REASONS: NotificationReason[] = ['mention', 'dm', 'thread_reply', 'message', 'report'];
 const isString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isNullableString = (v: unknown): v is string | null => v === null || v === undefined || isString(v);
 
@@ -61,14 +61,16 @@ const isNullableString = (v: unknown): v is string | null => v === null || v ===
 export function parsePushData(raw: unknown): PushData | null {
   if (!raw || typeof raw !== 'object') return null;
   const d = raw as Record<string, unknown>;
-  if (!isString(d.notificationId) || !isString(d.channelId) || !isString(d.messageId)) return null;
   if (!REASONS.includes(d.reason as NotificationReason)) return null;
+  // Un reporte de un usuario no tiene canal: llega ''
+  const channelOk = d.reason === 'report' ? typeof d.channelId === 'string' : isString(d.channelId);
+  if (!isString(d.notificationId) || !channelOk || !isString(d.messageId)) return null;
   if (!isNullableString(d.serverId) || !isNullableString(d.threadId)) return null;
   return {
     notificationId: d.notificationId,
     reason: d.reason as NotificationReason,
     serverId: d.serverId ?? null,
-    channelId: d.channelId,
+    channelId: d.channelId as string,
     threadId: d.threadId ?? null,
     messageId: d.messageId,
   };
@@ -86,6 +88,7 @@ export function pushDataToDestination(
   const data = parsePushData(raw);
   if (!data) return null;
   const { serverId, channelId, threadId, messageId } = data;
+  if (data.reason === 'report') return serverId ? { kind: 'reports', serverId, reportId: messageId } : null;
   if (serverId) return { kind: 'channel', serverId, channelId, threadId, messageId };
   const userId = conversations?.find((c) => c.id === channelId)?.otherUserId;
   return userId ? { kind: 'dm', userId, channelId, threadId, messageId } : null;

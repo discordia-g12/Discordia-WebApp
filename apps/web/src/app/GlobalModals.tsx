@@ -20,6 +20,7 @@ import { UserProfileModal } from '../features/profile/UserProfileModal';
 import { PlatformStatusModal } from '../features/platform-status/PlatformStatusModal';
 import { NotificationsModal } from '../features/notifications/NotificationsModal';
 import { MessageSearchModal } from '../features/search/MessageSearchModal';
+import { ReportModal } from '../features/reports/ReportModal';
 import { useCurrentServer } from '../features/servers/useCurrentServer';
 import { clearInviteFromUrl, useCreateServer, useJoinServer } from '../features/servers/serverActions';
 import { useCurrentUser } from '../features/profile/currentUserStore';
@@ -54,6 +55,11 @@ export function GlobalModals() {
   const closeProfile = () => {
     close();
     ui.setSelectedProfileUserId(null);
+  };
+
+  const closeReport = () => {
+    close();
+    useUIStore.setState({ reportTarget: null });
   };
 
   const closeConfirm = () => {
@@ -168,8 +174,17 @@ export function GlobalModals() {
             closeProfile();
             ui.setAppView('own-profile');
           }}
+          onReport={
+            ui.selectedServerId !== 'home'
+              ? (userId, displayName) => {
+                  ui.setSelectedProfileUserId(null);
+                  ui.openReport({ serverId: ui.selectedServerId, targetType: 'user', userId, label: `a ${displayName}` });
+                }
+              : undefined
+          }
         />
       )}
+      {modal === 'report' && ui.reportTarget && <ReportModal key="report" target={ui.reportTarget} onClose={closeReport} />}
       {modal === 'confirm-action' && ui.confirm.action && (
         <ConfirmDialog
           key="confirm"

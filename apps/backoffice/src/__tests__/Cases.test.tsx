@@ -34,6 +34,23 @@ const HISTORY = {
   hasMore: false,
 };
 
+const REPORT = {
+  id: 'r1',
+  serverId: SERVER_ID,
+  reporterId: 'auth0|2',
+  targetType: 'message',
+  targetUserId: 'auth0|1',
+  message: { id: 'm1', channelId: 'c1', threadId: null, content: 'compren mi curso', attachmentCount: 0, createdAt: '2026-12-01T10:00:00Z' },
+  reason: 'spam',
+  status: 'pending',
+  reviewedBy: null,
+  reviewedAt: null,
+  reviewNote: null,
+  createdAt: '2026-12-01T10:05:00Z',
+};
+
+const REPORTS = { summary: { total: 3, pending: 1 }, items: [REPORT], hasMore: false };
+
 const USER_CASE = {
   userId: 'auth0|1',
   generatedAt: '2026-12-06T12:00:00Z',
@@ -70,7 +87,7 @@ const USER_CASE = {
     lastMessageAt: '2026-12-05T22:00:00Z',
   },
   moderation: HISTORY,
-  reports: { available: false },
+  reports: REPORTS,
 };
 
 const SERVER_CASE = {
@@ -93,7 +110,7 @@ const SERVER_CASE = {
   },
   activity: { from: 'x', to: 'y', activeMembers: 7, messagesSent: 300, newMembers: 2, partial: false },
   moderation: HISTORY,
-  reports: { available: false },
+  reports: REPORTS,
 };
 
 function json(body: unknown, status = 200) {
@@ -165,7 +182,12 @@ describe('Expedientes de investigación', () => {
     expect(within(sanctions).getByText(/^baneo ·/)).toBeTruthy();
     expect(within(sanctions).getByText(/en Los Pibes · por auth0\|mod · motivo: insultos/)).toBeTruthy();
 
-    expect(screen.getByText('los reportes no están disponibles')).toBeTruthy();
+    const reports = screen.getByRole('region', { name: 'Reportes recibidos' });
+    expect(within(reports).getByText('3')).toBeTruthy();
+    expect(within(reports).getByText(/^mensaje · pendiente ·/)).toBeTruthy();
+    expect(
+      within(reports).getByText('en Los Pibes · reportó auth0|2 · motivo: spam · mensaje: "compren mi curso"'),
+    ).toBeTruthy();
   });
 
   it('"suspender" desde el expediente abre el formulario con la cuenta completada', async () => {
@@ -179,12 +201,13 @@ describe('Expedientes de investigación', () => {
 
   it('avisa cuando el expediente salió incompleto', async () => {
     routes['/api/v1/admin/cases/users/auth0%7C1'] = () =>
-      json({ ...USER_CASE, partial: true, activity: null, servers: null, moderation: null });
+      json({ ...USER_CASE, partial: true, activity: null, servers: null, moderation: null, reports: null });
     await openSofi();
 
     expect(await screen.findByText(/Algunos servicios no respondieron/)).toBeTruthy();
     expect(screen.getByText('No pudimos traer sus servidores.')).toBeTruthy();
     expect(screen.getByText('No pudimos leer el registro de moderación.')).toBeTruthy();
+    expect(screen.getByText('No pudimos leer los reportes.')).toBeTruthy();
     expect(screen.getAllByText('sin datos').length).toBeGreaterThan(0);
   });
 
@@ -200,6 +223,8 @@ describe('Expedientes de investigación', () => {
     expect(within(file).getByRole('button', { name: 'Levantar la suspensión de Los Pibes' })).toBeTruthy();
     expect(within(file).getByRole('button', { name: 'Eliminar Los Pibes' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Moderación en el servidor' })).toBeTruthy();
+    const reports = screen.getByRole('region', { name: 'Reportes en el servidor' });
+    expect(within(reports).getByText(/^a auth0\|1 · reportó auth0\|2 · motivo: spam/)).toBeTruthy();
   });
 
   it('403: dice que no es staff y no ofrece reintentar', async () => {

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configureClient, useSession } from '@discordia/core';
 import { ServerSettingsScreen } from '../server/ServerSettingsScreen';
+import { useUIStore } from '../../../app/uiStore';
 import type { Server, User } from '../../../types';
 
 const me = { id: 'me', username: 'mar', displayName: 'Mar', status: 'online', points: 840 } as unknown as User;
@@ -667,6 +668,86 @@ describe('ServerSettingsScreen (rediseño)', () => {
       expect(leaveBtn).toBeTruthy();
       fireEvent.click(leaveBtn);
       expect(onLeaveServer).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('REPORTES (historia #62)', () => {
+    const report = {
+      id: 'r1',
+      serverId: 's1',
+      reporterId: 'u3',
+      targetType: 'message',
+      targetUserId: 'u2',
+      message: { id: 'm1', channelId: 'c1', threadId: null, content: 'spam spam', attachmentCount: 0, createdAt: '2026-12-01T10:00:00Z' },
+      reason: 'manda spam',
+      status: 'pending',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewNote: null,
+      createdAt: '2026-12-01T10:05:00Z',
+    };
+    const reportsCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/servers/s1/reports'));
+
+    afterEach(() => useUIStore.setState({ serverSettingsSection: null }));
+
+    it('CA1: los moderadores ven la cola con la copia del mensaje y resuelven con una nota', async () => {
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/reports/r1') && init?.method === 'PATCH') {
+          return json({ ...report, status: 'resolved', reviewedBy: 'me', reviewNote: 'borrado' });
+        }
+        if (url.includes('/servers/s1/reports')) return json({ items: [report], pendingCount: 1, nextCursor: null });
+        return json([]);
+      });
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Reportes' }));
+
+      expect(await screen.findByText('spam spam')).toBeTruthy();
+      expect(screen.getByText('1 reporte pendiente', { exact: false })).toBeTruthy();
+      expect(screen.getByText(/reportó un mensaje de/).textContent).toContain('en #general');
+      expect(screen.getByText('manda spam')).toBeTruthy();
+      expect(String(reportsCalls()[0][0])).toContain('status=pending');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Resolver el reporte de u3' }));
+      fireEvent.change(screen.getByLabelText('nota (opcional)'), { target: { value: ' borrado ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Resolver /' }));
+
+      await waitFor(() => expect(reportsCalls().some(([, i]) => i?.method === 'PATCH')).toBe(true));
+      const patch = reportsCalls().find(([, i]) => i?.method === 'PATCH')!;
+      expect(JSON.parse(String(patch[1].body))).toEqual({ status: 'resolved', note: 'borrado' });
+    });
+
+    it('si otro moderador ya lo revisó, lo dice', async () => {
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === 'PATCH') return json({ title: 'Conflict', status: 409, detail: 'ya revisado' }, 409);
+        if (url.includes('/servers/s1/reports')) return json({ items: [report], pendingCount: 1, nextCursor: null });
+        return json([]);
+      });
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Reportes' }));
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Descartar el reporte de u3' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Descartar /' }));
+      expect(await screen.findByText('/ Otro moderador ya revisó este reporte.')).toBeTruthy();
+    });
+
+    it('abre directo en Reportes cuando se pide (aviso de un reporte)', async () => {
+      fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+        String(input).includes('/servers/s1/reports') ? json({ items: [], pendingCount: 0, nextCursor: null }) : json([])
+      );
+      useUIStore.setState({ serverSettingsSection: 'reports' });
+      renderSettings();
+      expect(await screen.findByText('no hay reportes pendientes')).toBeTruthy();
+      expect(useUIStore.getState().serverSettingsSection).toBeNull();
+    });
+
+    it('la ven quienes moderan (p. ej. con Expulsar miembros); quien no, no', () => {
+      renderSettings({ server: { ...server, ownerId: 'otra', myPermissions: ['KICK_MEMBERS'] } });
+      expect(screen.getByRole('button', { name: 'Reportes' })).toBeTruthy();
+      cleanup();
+      renderSettings({ server: { ...server, ownerId: 'otra', myPermissions: ['MANAGE_CHANNELS'] } });
+      expect(screen.queryByRole('button', { name: 'Reportes' })).toBeNull();
     });
   });
 });

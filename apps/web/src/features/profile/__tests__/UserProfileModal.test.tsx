@@ -125,4 +125,17 @@ describe('UserProfileModal', () => {
     expect(await screen.findByText('no se pudo cargar el perfil', {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.getByRole('button', { name: '_reintentar' })).toBeTruthy();
   }, 10000);
+
+  it('ofrece reportar solo si se lo pasan (adentro de un servidor), con el id con el que se abrió', async () => {
+    const onReport = vi.fn();
+    renderWithDm(<UserProfileModal userId="u1" currentUserId="u0" onClose={vi.fn()} onReport={onReport} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '_reportar' }));
+    expect(onReport).toHaveBeenCalledWith('u1', 'Sofia Rossi');
+
+    cleanup();
+    renderProfile('u1');
+    await screen.findByRole('dialog', { name: 'Sofia Rossi' });
+    expect(screen.queryByRole('button', { name: '_reportar' })).toBeNull();
+  });
 });

@@ -45,9 +45,20 @@ import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics';
 import { AuditLogViewer } from './audit';
 import { BoostCells } from './BoostCells';
 import { VanityInviteCell } from './VanityInviteCell';
+import { ReportsQueue } from './ReportsQueue';
 import styles from './ServerSettingsScreen.module.css';
 
-type Section = 'overview' | 'roles' | 'members' | 'bans' | 'channels' | 'moderation' | 'notifications' | 'emojis' | 'boost';
+type Section =
+  | 'overview'
+  | 'roles'
+  | 'members'
+  | 'bans'
+  | 'channels'
+  | 'moderation'
+  | 'reports'
+  | 'notifications'
+  | 'emojis'
+  | 'boost';
 
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen', items: ['Ícono', 'Banner', 'Nombre y descripción', 'Números', 'Actividad del servidor', 'Crecimiento de miembros'] },
@@ -56,6 +67,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'bans', label: 'Baneos', items: ['Usuarios baneados', 'Revocar'] },
   { id: 'channels', label: 'Canales', items: ['Crear canal', 'Canales por categoría'] },
   { id: 'moderation', label: 'Moderación', items: ['Palabras bloqueadas', 'Registro de auditoría'] },
+  { id: 'reports', label: 'Reportes', items: ['Reportes de los miembros', 'Resolver', 'Descartar'] },
   { id: 'notifications', label: 'Notificación', items: ['Frecuencia', 'Silenciar servidor'] },
   { id: 'emojis', label: 'Emojis', items: ['Emojis del servidor'] },
   { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas', 'Invitación personalizada'] },
@@ -81,7 +93,17 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
   // Solo las secciones y acciones que el usuario puede usar (el backend las vuelve a chequear)
   const server = props.server ?? s.serverState;
   const sections = SECTIONS.filter((sec) => canSeeSettingsSection(server, s.user.id, sec.id));
-  const [section, setSection] = useState<Section>(sections[0]?.id ?? 'notifications');
+  // Abrir en una sección pedida (el aviso de un reporte abre "reportes"), si el usuario la puede ver
+  const requestedSection = useUIStore((st) => st.serverSettingsSection);
+  const canSeeRequested = requestedSection !== null && sections.some((sec) => sec.id === requestedSection);
+  const [section, setSection] = useState<Section>(
+    canSeeRequested ? requestedSection : (sections[0]?.id ?? 'notifications')
+  );
+  useEffect(() => {
+    if (requestedSection === null) return;
+    if (canSeeRequested) setSection(requestedSection);
+    useUIStore.setState({ serverSettingsSection: null });
+  }, [requestedSection, canSeeRequested]);
   const memberActions = memberActionsIn(server, s.user.id);
 
   const actions = [
@@ -122,11 +144,22 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
       {/* El servidor de las props (no el estado local): se actualiza cuando el backend confirma */}
       {section === 'channels' && props.server && <ChannelsSection server={props.server} />}
       {section === 'moderation' && <ModerationSection s={s} />}
+      {section === 'reports' && (
+        <SettingsCell title="Reportes" wide>
+          <ReportsQueue serverId={s.serverState.id} channelName={(id) => channelNameIn(server, id)} />
+        </SettingsCell>
+      )}
       {section === 'notifications' && <NotificationsSection serverId={s.serverState.id} />}
       {section === 'emojis' && <EmojisSection serverId={s.serverState.id} />}
       {section === 'boost' && <BoostSection s={s} server={server} />}
     </SettingsScreen>
   );
+}
+
+/** Nombre de un canal del servidor (en una categoría o suelto), para la cola de reportes. */
+function channelNameIn(server: Server, channelId: string): string | undefined {
+  const channels = [...(server.channels ?? []), ...(server.categories ?? []).flatMap((category) => category.channels)];
+  return channels.find((channel) => channel.id === channelId)?.name;
 }
 
 /** Subir un archivo con una acción de texto (_cambiar ícono, _subir emoji). */

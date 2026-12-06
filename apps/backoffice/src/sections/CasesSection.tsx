@@ -3,6 +3,7 @@ import { ActionLink, BlockButton, Choice, ConfirmDialog, EmptyState, Skeleton, U
 import {
   CASE_DEFAULT_DAYS,
   MODERATION_ACTION_LABEL,
+  REPORT_STATUS_LABEL,
   caseFileErrorMessage,
   formatMetricValue,
   isForbidden,
@@ -15,7 +16,9 @@ import {
   useServerCaseFile,
   useUserCaseFile,
   type AccountStateFilter,
+  type CaseReports,
   type ModerationHistory,
+  type ServerReport,
   type ServerStateFilter,
 } from '@discordia/core';
 import { Cell, Note, Row } from '../layout/Cell';
@@ -50,7 +53,7 @@ type Prefill<T> = (T & { key: number }) | null;
  *
  * Desde el expediente se puede suspender, reactivar o eliminar (los formularios de siempre, completados) y saltar
  * de un usuario a sus servidores o de un servidor a su dueño. Si una fuente no respondió, esa parte dice "sin
- * datos" y un aviso lo aclara; los reportes no existen en la plataforma y se dice así.
+ * datos" y un aviso lo aclara. Los reportes son los que hacen los miembros (historia #62, ADR-010 de Notification).
  */
 export function CasesSection() {
   const [target, setTarget] = useState<CaseTarget>('user');
@@ -177,13 +180,55 @@ function PartialWarning() {
   );
 }
 
-function ReportsCell() {
+/**
+ * Reportes de los miembros (historia #62): los que recibió el usuario en cualquier servidor o los del servidor.
+ * Muestra el resumen y los más recientes, con el motivo y la copia del mensaje tomada al reportarlo.
+ */
+function ReportsCell({
+  title,
+  reports,
+  describe,
+}: {
+  title: string;
+  reports: CaseReports | null;
+  describe: (report: ServerReport) => string;
+}) {
   return (
-    <Cell title="Reportes">
-      <EmptyState
-        title="los reportes no están disponibles"
-        hint="la plataforma todavía no permite reportar mensajes ni usuarios"
+    <Cell title={title} wide>
+      <StatGrid
+        stats={[
+          { label: 'reportes', value: reports ? formatMetricValue(reports.summary.total) : 'sin datos' },
+          { label: 'pendientes', value: reports ? formatMetricValue(reports.summary.pending) : 'sin datos', hint: 'sin revisar por moderadores' },
+        ]}
       />
+      {reports === null && (
+        <p role="alert" className={styles.statusError}>
+          No pudimos leer los reportes.
+        </p>
+      )}
+      {reports && reports.items.length === 0 && (
+        <EmptyState title="sin reportes" hint="los mensajes y usuarios que reporten los miembros" />
+      )}
+      {reports && reports.items.length > 0 && (
+        <ul className={styles.accountList} aria-label={title}>
+          {reports.items.map((report) => (
+            <li key={report.id}>
+              <Row
+                title={`${report.targetType === 'message' ? 'mensaje' : 'usuario'} · ${REPORT_STATUS_LABEL[report.status]} · ${formatDate(report.createdAt)}`}
+                description={[
+                  describe(report),
+                  `motivo: ${report.reason}`,
+                  report.message ? `mensaje: "${report.message.content || 'sin texto'}"` : null,
+                  report.reviewNote ? `nota: ${report.reviewNote}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {reports?.hasMore && <Note>Se muestran los {reports.items.length} reportes más recientes; el resumen cuenta todos.</Note>}
     </Cell>
   );
 }
@@ -258,7 +303,8 @@ function UserCase({ userId, onOpenServer }: { userId: string; onOpenServer: (ser
 
   const file = query.data;
   const { account, activity, servers } = file;
-  const label = account ? platformAccountLabel(account) : file.userId;
+  // Sin email (cuentas viejas de Auth) el nombre sale del @usuario o, si falta todo, del id
+  const label = account ? platformAccountLabel({ ...account, email: account.email ?? account.userId }) : file.userId;
   const serverNames = new Map((servers ?? []).map((s) => [s.id, s.name]));
 
   const doReactivate = async () => {
@@ -379,7 +425,11 @@ function UserCase({ userId, onOpenServer }: { userId: string; onOpenServer: (ser
         )}
       </Cell>
 
-      <ReportsCell />
+      <ReportsCell
+        title="Reportes recibidos"
+        reports={file.reports}
+        describe={(report) => `en ${serverNames.get(report.serverId) ?? report.serverId} · reportó ${report.reporterId}`}
+      />
 
       <ModerationCell
         title="Sanciones recibidas"
@@ -520,7 +570,11 @@ function ServerCase({ serverId, onOpenUser }: { serverId: string; onOpenUser: (u
         )}
       </Cell>
 
-      <ReportsCell />
+      <ReportsCell
+        title="Reportes en el servidor"
+        reports={file.reports}
+        describe={(report) => `a ${report.targetUserId} · reportó ${report.reporterId}`}
+      />
 
       <ModerationCell
         title="Moderación en el servidor"

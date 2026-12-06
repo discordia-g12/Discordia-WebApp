@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, NetworkError, PROBLEM_TYPES, TimeoutError } from '../api/errors';
 import { isForbidden, isUnauthorized } from './platformStatus';
+import type { ServerReport } from '../api/reports';
 import { adminServersQueryKey } from './serverSuspensions';
 import { platformAccountsQueryKey } from './userSuspensions';
 
 /**
  * Expedientes de investigación del backoffice (historia optativa): todo lo que la plataforma sabe de un usuario o
  * de un servidor, en una respuesta. Los arma Notification-Audit-Metrics (GET /api/v1/admin/cases/..., ADR-009)
- * consultando Auth-User, Server-Roles, Chat y su registro de auditoría. Kong exige el rol staff y el servicio lo
+ * consultando Auth-User, Server-Roles, Chat, su registro de auditoría y los reportes (ADR-010). Kong exige el rol staff y el servicio lo
  * vuelve a chequear: el front solo muestra el 401 o el 403 que devuelvan.
  *
  * Si una fuente no respondió, esa parte viene en null y `partial` en true: el resto sirve igual.
@@ -52,9 +53,11 @@ export interface ModerationHistory {
   hasMore: boolean;
 }
 
-/** Los reportes de usuarios no existen en la plataforma: siempre `available: false`. */
+/** Reportes recibidos (usuario, en cualquier servidor) o del servidor: resumen y los 50 más recientes. */
 export interface CaseReports {
-  available: false;
+  summary: { total: number; pending: number };
+  items: ServerReport[];
+  hasMore: boolean;
 }
 
 export interface CaseAccount {
@@ -102,7 +105,8 @@ export interface UserCaseFile {
   servers: CaseUserServer[] | null;
   activity: CaseUserActivity | null;
   moderation: ModerationHistory | null;
-  reports: CaseReports;
+  /** null: no se pudieron leer. */
+  reports: CaseReports | null;
 }
 
 export interface CaseServer {
@@ -137,7 +141,8 @@ export interface ServerCaseFile {
   server: CaseServer;
   activity: CaseServerActivity | null;
   moderation: ModerationHistory | null;
-  reports: CaseReports;
+  /** null: no se pudieron leer. */
+  reports: CaseReports | null;
 }
 
 // Debajo de las claves de cuentas y de servidores: suspender, reactivar, levantar o eliminar desde el
