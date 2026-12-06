@@ -4,12 +4,14 @@ import {
   useMutualServersQuery,
   usePresenceQuery,
   usePublicProfileQuery,
+  useUserPremiumQuery,
   type PublicProfile,
 } from '@discordia/core';
 import { ActionLink, EmptyState, Modal, ModalActions, ServerIcon, Skeleton, SquareAvatar } from '../../ui';
 import { openDirectChat } from '../friends/openDirectChat';
 import { profileToUser } from '../friends/profileUser';
 import { relationshipLinks, useRelationshipActions } from '../friends/useRelationshipActions';
+import { PremiumBadge } from './PremiumBadge';
 import styles from './UserProfileModal.module.css';
 
 export interface UserProfileModalProps {
@@ -79,6 +81,8 @@ function LoadedProfile({
 }) {
   const relationship = useRelationshipActions();
   const { data: presence } = usePresenceQuery([profile.id]);
+  // Payments guarda Premium con el `sub` del token, que es el id con el que se abrió
+  const { data: premium } = useUserPremiumQuery(openedId);
   const user = profileToUser(profile, presence);
   const can = dmActions({ relationship: profile.relationship });
   const since = new Date(profile.createdAt).toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -96,6 +100,7 @@ function LoadedProfile({
           <SquareAvatar user={user} size={80} status={user.status} />
         </div>
         <p className={styles.status}>{user.customStatus || (user.status === 'online' ? 'Conectado' : 'Desconectado')}/</p>
+        {premium?.premium && <PremiumBadge className={styles.premium} />}
       </div>
 
       <section className={styles.section} aria-label="Sobre mí">

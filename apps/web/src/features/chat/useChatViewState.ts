@@ -15,13 +15,16 @@ import {
   emojiQueryAt,
   encodeCustomEmojis,
   encodeMentions,
+  getMySubscription,
   getServerEmojis,
+  getServers,
   isPinnableMessage,
   mayContainEmojiShortcode,
   rememberCustomEmojis,
-  suggestCustomEmojis,
+  useEmojiSuggestions,
   toggleReactionLocally,
   type CustomReactionEmoji,
+  type EmojiSuggestion,
   validateAttachmentFile,
   attachmentBlobContentError,
   ATTACHMENT_MAX_BYTES,
@@ -77,6 +80,8 @@ export function mentionLabel(user: User): string {
 const MAX_USER_CANDIDATES = 5;
 const MAX_ROLE_CANDIDATES = 3;
 
+const NO_CUSTOM_EMOJIS: CustomReactionEmoji[] = [];
+
 // Emojis de cada servidor ya pedidos, por unos segundos: el autocompletado los usa en cada tecla
 const EMOJI_CACHE_MS = 30_000;
 const emojiCache = new Map<string, { at: number; emojis: CustomReactionEmoji[] }>();
@@ -88,6 +93,38 @@ async function loadServerEmojis(serverId: string): Promise<CustomReactionEmoji[]
   const list = emojis.map((e) => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated }));
   emojiCache.set(serverId, { at: Date.now(), emojis: list });
   return list;
+}
+
+// Si tiene Premium y sus servidores, por el mismo rato: se piden al abrir el autocompletado y al enviar
+let premiumCache: { at: number; premium: boolean; serverIds: string[] } | null = null;
+
+async function loadPremiumScope(): Promise<{ premium: boolean; serverIds: string[] }> {
+  if (premiumCache && Date.now() - premiumCache.at < EMOJI_CACHE_MS) return premiumCache;
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium. Si falla, se toma sin Premium
+  const premium = Boolean(await getMySubscription().catch(() => null));
+  const serverIds = premium ? (await getServers().catch(() => [])).map((server) => server.id) : [];
+  premiumCache = { at: Date.now(), premium, serverIds };
+  return premiumCache;
+}
+
+/** Vacía los cachés de emojis y de Premium (para las pruebas). */
+export function forgetEmojiCaches(): void {
+  emojiCache.clear();
+  premiumCache = null;
+}
+
+/**
+ * Los emojis que el usuario puede usar en un canal de `serverId`, con las reglas de Server-Roles (ADR-011 de
+ * Payments): sin Premium, los del servidor que no son animados; con Premium, todos los de cada servidor del que es
+ * miembro. Los del servidor del canal van primero: con dos del mismo nombre, gana el suyo.
+ */
+async function loadUsableEmojis(serverId: string): Promise<CustomReactionEmoji[]> {
+  const [own, scope] = await Promise.all([loadServerEmojis(serverId), loadPremiumScope()]);
+  if (!scope.premium) return own.filter((emoji) => !emoji.animated);
+  const others = await Promise.all(
+    scope.serverIds.filter((id) => id !== serverId).map((id) => loadServerEmojis(id).catch(() => []))
+  );
+  return [...own, ...others.flat()];
 }
 
 export interface ChatViewStateOptions {
@@ -205,7 +242,8 @@ export function useChatViewState({
   // Emojis personalizados elegidos del selector: se ven como :nombre: y se envían como token
   const [pickedEmojis, setPickedEmojis] = useState<CustomReactionEmoji[]>([]);
 
-  // Autocompletado de :emoji: (como el de @). Solo en canales: en un DM no hay emojis del servidor
+  // Autocompletado de :emoji: (como el de @). Los Unicode en todos lados; los personalizados solo en canales (un DM
+  // no tiene servidor)
   const emojiServerId = channel?.serverId ?? null;
   const [emojiQuery, setEmojiQuery] = useState<{ query: string; start: number } | null>(null);
   const [activeEmojiIndex, setActiveEmojiIndex] = useState(0);
@@ -215,12 +253,12 @@ export function useChatViewState({
 
   const composerInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Al empezar a escribir `:xx` se traen (o se reusan) los emojis del servidor
+  // Al empezar a escribir `:xx` se traen (o se reusan) los emojis que puede usar: los del servidor o, con Premium, de todos
   const emojiQueryActive = emojiQuery !== null;
   useEffect(() => {
     if (!emojiQueryActive || !emojiServerId) return;
     let cancelled = false;
-    loadServerEmojis(emojiServerId)
+    loadUsableEmojis(emojiServerId)
       .then((list) => {
         if (!cancelled) setServerEmojiList(list);
       })
@@ -232,9 +270,9 @@ export function useChatViewState({
     };
   }, [emojiQueryActive, emojiServerId]);
 
-  const emojiCandidates = useMemo<CustomReactionEmoji[]>(
-    () => (emojiQuery ? suggestCustomEmojis(serverEmojiList, emojiQuery.query) : []),
-    [emojiQuery, serverEmojiList]
+  const emojiCandidates: EmojiSuggestion[] = useEmojiSuggestions(
+    emojiServerId ? serverEmojiList : NO_CUSTOM_EMOJIS,
+    emojiQuery?.query ?? null
   );
 
   // Los :nombre: escritos a mano (o heredados de una edición) se pasan a token con los emojis del servidor. Solo se
@@ -242,7 +280,7 @@ export function useChatViewState({
   const needsEmojiLookup = (text: string) => Boolean(emojiServerId) && mayContainEmojiShortcode(text);
   const encodeWithServerEmojis = async (text: string, known: CustomReactionEmoji[]): Promise<string> => {
     try {
-      return encodeCustomEmojis(text, [...known, ...(await loadServerEmojis(emojiServerId as string))]);
+      return encodeCustomEmojis(text, [...known, ...(await loadUsableEmojis(emojiServerId as string))]);
     } catch {
       return encodeCustomEmojis(text, known);
     }
@@ -286,7 +324,7 @@ export function useChatViewState({
     const textBeforeCursor = val.slice(0, cursorPos);
     const atIndex = textBeforeCursor.lastIndexOf('@');
 
-    const emojiAt = emojiServerId ? emojiQueryAt(val, cursorPos) : null;
+    const emojiAt = emojiQueryAt(val, cursorPos);
     if (emojiAt?.query !== emojiQuery?.query) setActiveEmojiIndex(0);
     setEmojiQuery(emojiAt);
 
@@ -301,14 +339,18 @@ export function useChatViewState({
     }
   };
 
-  // Elegir una sugerencia: queda como :nombre: (se pasa a token al enviar)
-  const handleSelectEmoji = (emoji: CustomReactionEmoji) => {
+  // Elegir una sugerencia: un Unicode queda como el carácter; uno personalizado como :nombre: (se pasa a token al enviar)
+  const handleSelectEmoji = (suggestion: EmojiSuggestion) => {
     if (!emojiQuery) return;
-    rememberCustomEmojis([emoji]);
     const before = inputText.slice(0, emojiQuery.start);
     const after = inputText.slice(emojiQuery.start + emojiQuery.query.length + 1);
-    setInputText(`${before}${customEmojiLabel(emoji)} ${after.replace(/^ /, '')}`);
-    setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    if (suggestion.kind === 'custom') {
+      const emoji = suggestion.emoji;
+      rememberCustomEmojis([emoji]);
+      setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    }
+    const inserted = suggestion.kind === 'custom' ? customEmojiLabel(suggestion.emoji) : suggestion.emoji.unicode;
+    setInputText(`${before}${inserted} ${after.replace(/^ /, '')}`);
     setEmojiQuery(null);
     composerInputRef.current?.focus();
   };

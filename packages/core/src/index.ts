@@ -86,6 +86,7 @@ export * from './chat/mentions';
 export * from './chat/emojis';
 export * from './chat/reactions';
 export * from './chat/customEmojis';
+export * from './chat/emojiSearch';
 export * from './chat/pins';
 export * from './chat/system';
 export * from './realtime/chatSocket';

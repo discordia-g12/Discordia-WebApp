@@ -33,7 +33,9 @@ import {
   type MessageEmoji,
   type MessageMentions,
   type ServerEmoji,
+  useMySubscriptionQuery,
   useServerEmojisQuery,
+  useServersQuery,
 } from '@discordia/core';
 import type { Channel, Message, MessageAttachment, Role, Status, User } from '../../types';
 import { ActionLink, IconButton, IconMenu, Skeleton, SquareAvatar, transitions } from '../../ui';
@@ -1326,7 +1328,7 @@ function Composer({
       {chat.mentionCandidates.length > 0 && (
         <div
           id="mention-candidates"
-          className={styles.composerPopover}
+          className={`${styles.popover} ${styles.composerPopover}`}
           role="listbox"
           aria-label={`Menciones que coinciden con @${chat.mentionQuery}`}
         >
@@ -1360,24 +1362,35 @@ function Composer({
       {chat.emojiCandidates.length > 0 && (
         <div
           id="emoji-candidates"
-          className={styles.composerPopover}
+          className={`${styles.popover} ${styles.composerPopover}`}
           role="listbox"
           aria-label={`Emojis que coinciden con :${chat.emojiQuery?.query}`}
         >
           <p className={styles.popoverTitle}>Emojis :{chat.emojiQuery?.query} /</p>
-          {chat.emojiCandidates.map((emoji, index) => (
+          {chat.emojiCandidates.map((suggestion, index) => (
             <button
-              key={emoji.id}
+              key={suggestion.key}
               id={`emoji-${index}`}
               type="button"
               role="option"
               aria-selected={index === chat.activeEmojiIndex}
               className={styles.mentionOption}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => chat.handleSelectEmoji(emoji)}
+              onClick={() => chat.handleSelectEmoji(suggestion)}
             >
-              <img src={emoji.imageUrl} alt="" className={styles.emojiSuggestion} />
-              <strong>:{emoji.name}:</strong>
+              {suggestion.kind === 'custom' ? (
+                <>
+                  <img src={suggestion.emoji.imageUrl} alt="" className={styles.emojiSuggestion} />
+                  <strong>:{suggestion.emoji.name}:</strong>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className={styles.emojiSuggestion}>
+                    {suggestion.emoji.unicode}
+                  </span>
+                  <strong>{suggestion.emoji.label}</strong>
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -1468,27 +1481,67 @@ function Composer({
 // Piezas compartidas
 // ==========================================
 
-/** Emojis personalizados del servidor para reaccionar (la consulta solo corre con el selector abierto). */
+/**
+ * Emojis personalizados para elegir (las consultas solo corren con el selector abierto). Server-Roles decide qué se
+ * puede usar (ADR-011 de Payments): sin Premium, los del servidor del canal que no son animados; con Premium,
+ * también los animados y los de cualquier servidor del que sea miembro.
+ */
 function ServerEmojiGrid({ serverId, onPick }: { serverId: string; onPick: (emoji: CustomReactionEmoji) => void }) {
+  // La suscripción vigente (cancelada incluida, hasta que vence) es lo mismo que tener Premium
+  const premium = Boolean(useMySubscriptionQuery().data);
+  const servers = useServersQuery().data ?? [];
+  const current = servers.find((server) => server.id === serverId);
+  const others = premium ? servers.filter((server) => server.id !== serverId) : [];
+  return (
+    <>
+      <ServerEmojiSection serverId={serverId} title={others.length > 0 ? current?.name : undefined} premium={premium} onPick={onPick} />
+      {others.map((server) => (
+        <ServerEmojiSection key={server.id} serverId={server.id} title={server.name} premium onPick={onPick} hideEmpty />
+      ))}
+      {!premium && <div className={styles.emojiPlaceholder}>Con Premium, también los animados y los de tus otros servidores</div>}
+    </>
+  );
+}
+
+function ServerEmojiSection({
+  serverId,
+  title,
+  premium,
+  onPick,
+  hideEmpty = false,
+}: {
+  serverId: string;
+  title?: string;
+  premium: boolean;
+  onPick: (emoji: CustomReactionEmoji) => void;
+  hideEmpty?: boolean;
+}) {
   const emojis = useServerEmojisQuery(serverId).data?.emojis ?? [];
   if (emojis.length === 0) {
-    return <div className={styles.emojiPlaceholder}>Este servidor todavía no tiene emojis personalizados</div>;
+    return hideEmpty ? null : <div className={styles.emojiPlaceholder}>Este servidor todavía no tiene emojis personalizados</div>;
   }
   return (
-    <div className={styles.emojiGrid}>
-      {emojis.map((emoji) => (
-        <button
-          key={emoji.id}
-          type="button"
-          className={styles.emoji}
-          onClick={() => onPick(toCustomReactionEmoji(emoji))}
-          aria-label={`:${emoji.name}:`}
-          title={`:${emoji.name}:`}
-        >
-          <img className={styles.emojiImage} src={emoji.imageUrl} alt="" />
-        </button>
-      ))}
-    </div>
+    <>
+      {title && <div className={styles.emojiCategoryTitle}>{title}</div>}
+      <div className={styles.emojiGrid}>
+        {emojis.map((emoji) => {
+          const locked = emoji.animated && !premium;
+          return (
+            <button
+              key={emoji.id}
+              type="button"
+              className={styles.emoji}
+              onClick={() => onPick(toCustomReactionEmoji(emoji))}
+              disabled={locked}
+              aria-label={`:${emoji.name}:`}
+              title={locked ? `:${emoji.name}: (animado, con Premium)` : `:${emoji.name}:`}
+            >
+              <img className={styles.emojiImage} src={emoji.imageUrl} alt="" />
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -1498,8 +1551,8 @@ function toCustomReactionEmoji(emoji: ServerEmoji): CustomReactionEmoji {
 }
 
 /**
- * Selector de emojis. Con `serverId` y `onPickCustom`, la categoría "Servidor" muestra los emojis personalizados del
- * servidor; sin ellos (el compositor, o un DM) queda el aviso de que todavía no están.
+ * Selector de emojis. Con `serverId` y `onPickCustom`, la categoría "Servidor" muestra los emojis personalizados
+ * (ServerEmojiGrid); sin ellos (un DM) queda el aviso de que todavía no están.
  */
 function EmojiGrid({
   onPick,

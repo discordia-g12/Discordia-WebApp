@@ -4,6 +4,7 @@ import { ActionLink, BlockButton, SquareAvatar, UnderlineInput } from '../../../
 import { Choice, SettingsCell, SettingsScreen } from '../../settings/SettingsScreen';
 import type { OwnProfileViewProps } from './useOwnProfileState';
 import { useOwnProfileState } from './useOwnProfileState';
+import { PremiumBadge } from '../PremiumBadge';
 import styles from './OwnProfileScreen.module.css';
 
 const STATUS_OPTIONS: { value: Status; label: string }[] = [
@@ -59,6 +60,7 @@ export function OwnProfileScreen(props: OwnProfileViewProps) {
               @{user.username} · {STATUS_LABEL[s.status]}/
             </p>
             {s.customStatus && <p className={styles.cardStatus}>{s.customStatus}</p>}
+            {props.premium && <PremiumBadge />}
             <p className={styles.cardLabel}>Sobre mí /</p>
             <p className={styles.cardBio}>{s.bio || '/ todavía no escribiste nada.'}</p>
           </div>

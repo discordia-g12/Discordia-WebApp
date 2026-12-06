@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import {
   DM_HEADER_COMPACT_ICONS,
+  attachmentLimitFor,
   canPinMessages,
   dmHeaderActions,
   useAutoMarkChannelRead,
+  useMySubscriptionQuery,
   usePinnedMessagesQuery,
   type DmHeaderActionId,
 } from '@discordia/core';
@@ -39,6 +41,8 @@ export function DirectChatPanel({ userId, currentUserId, onClose, onOpenUserProf
   const isRequest = actions.composer === 'message_request';
   const messageActions = useMessageActions(conversation?.id ?? null);
   const pinned = usePinnedMessagesQuery(conversation?.id ?? null, { enabled: !isRequest });
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium: adjuntos de 50 MB
+  const premium = Boolean(useMySubscriptionQuery().data);
   const call = useCall();
   // Pantalla angosta (mobile web): menos íconos, el resto al menú "más"
   const compact = useIsMobile();
@@ -185,6 +189,8 @@ export function DirectChatPanel({ userId, currentUserId, onClose, onOpenUserProf
       onEditMessage={messageActions.editMessage}
       onPinMessage={messageActions.togglePin}
       pinnedMessages={pinned.data ?? []}
+      // Un DM no tiene servidor: 10 MB, o 50 MB con Premium
+      attachmentMaxBytes={attachmentLimitFor(0, premium)}
       canPinMessages={Boolean(conversation) && canPinMessages({ isDirect: true })}
       onLoadUntilMessage={messages.loadUntil}
       onOpenUserProfile={onOpenUserProfile}

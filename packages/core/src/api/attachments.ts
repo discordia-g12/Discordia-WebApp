@@ -6,9 +6,15 @@ export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 /** Servidores con nivel 2 de mejoras o más: adjuntos de hasta 25 MB (igual que Chat-Engine). */
 export const BOOSTED_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 export const BOOSTED_ATTACHMENT_LEVEL = 2;
+/** Autor con Premium: adjuntos propios de hasta 50 MB, en cualquier canal o DM (igual que Chat-Engine). */
+export const PREMIUM_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
 
-/** Límite de un adjunto según el nivel de mejoras del servidor. Los DMs no tienen servidor: 10 MB. */
-export function attachmentLimitFor(boostLevel = 0): number {
+/**
+ * Límite de un adjunto: el mayor entre el del servidor (nivel de mejoras; los DMs no tienen servidor) y el del
+ * autor (Premium). Chat-Engine aplica el mismo y responde 413 si no coincide.
+ */
+export function attachmentLimitFor(boostLevel = 0, premium = false): number {
+  if (premium) return PREMIUM_ATTACHMENT_MAX_BYTES;
   return boostLevel >= BOOSTED_ATTACHMENT_LEVEL ? BOOSTED_ATTACHMENT_MAX_BYTES : ATTACHMENT_MAX_BYTES;
 }
 
@@ -68,7 +74,7 @@ export function formatAttachmentSize(bytes?: number | string): string {
 /**
  * Valida formato y tamaño del archivo antes de subirlo, con las mismas reglas que Chat-Engine: la extensión
  * tiene que ser una de las permitidas y, si el archivo trae tipo, también el tipo. `maxBytes` es el límite del
- * servidor del canal (attachmentLimitFor); por defecto, 10 MB. El contenido real se revisa aparte
+ * servidor del canal y del autor (attachmentLimitFor); por defecto, 10 MB. El contenido real se revisa aparte
  * (attachmentContentError), porque leerlo es asincrónico.
  * Devuelve el mensaje de error o null si es válido.
  */

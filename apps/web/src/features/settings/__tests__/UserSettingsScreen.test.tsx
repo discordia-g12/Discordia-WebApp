@@ -60,7 +60,7 @@ describe('UserSettingsScreen (rediseño)', () => {
     expect(within(password).getByLabelText('contraseña actual').matches(':disabled')).toBe(true);
   });
 
-  describe('FACTURA → Puntos (Payments)', () => {
+  describe('FACTURA → Premium y Puntos (Payments)', () => {
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), {
         status,
@@ -69,9 +69,25 @@ describe('UserSettingsScreen (rediseño)', () => {
     let balance = 0;
     let purchaseResponse: () => Response;
     let fetchMock: ReturnType<typeof vi.fn>;
+    const sub = (status: string) => ({
+      id: 'sub1',
+      plan: 'yearly',
+      status,
+      current_period_start: '2026-12-05T12:00:00Z',
+      current_period_end: '2027-12-05T12:00:00Z',
+      cancel_at_period_end: status === 'canceled',
+      canceled_at: status === 'canceled' ? '2026-12-06T12:00:00Z' : null,
+    });
+    let subscription: ReturnType<typeof sub> | null;
+    let subscribeResponse: () => Response;
 
     beforeEach(() => {
       balance = 0;
+      subscription = null;
+      subscribeResponse = () => {
+        subscription = sub('active');
+        return json(subscription, 201);
+      };
       purchaseResponse = () => {
         balance += 500;
         return json(
@@ -98,6 +114,22 @@ describe('UserSettingsScreen (rediseño)', () => {
         }
         if (url.includes('/points/purchases') && init?.method === 'POST') return purchaseResponse();
         if (url.includes('/points/wallet')) return json({ balance, movements: [], next_cursor: null });
+        if (url.includes('/premium/plans')) {
+          return json({
+            plans: [
+              { id: 'premium_monthly', plan: 'monthly', price_cents: 999, currency: 'USD', period_days: 30 },
+              { id: 'premium_yearly', plan: 'yearly', price_cents: 9999, currency: 'USD', period_days: 365 },
+            ],
+          });
+        }
+        if (url.includes('/premium/subscription')) {
+          if (init?.method === 'POST') return subscribeResponse();
+          if (init?.method === 'DELETE') {
+            subscription = sub('canceled');
+            return json(subscription);
+          }
+          return json({ premium: subscription !== null, subscription });
+        }
         return json({});
       });
       globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -133,6 +165,50 @@ describe('UserSettingsScreen (rediseño)', () => {
       const points = await buy();
 
       expect(await points.findByText(/No se acreditaron puntos: la tarjeta fue rechazada/)).toBeTruthy();
+    });
+
+    async function subscribeYearly() {
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
+      const premium = within(screen.getByRole('region', { name: 'Discordia Premium' }));
+      fireEvent.click(await premium.findByRole('radio', { name: 'anual' }));
+      fireEvent.change(premium.getByLabelText('número de tarjeta'), { target: { value: '4242 4242 4242 4242' } });
+      fireEvent.click(await premium.findByRole('button', { name: /Suscribirme · .*99,99 por año/ }));
+      return premium;
+    }
+
+    it('se suscribe al plan anual con Idempotency-Key y muestra la suscripción activa', async () => {
+      const premium = await subscribeYearly();
+
+      expect(await premium.findByText(/Premium activo hasta el/)).toBeTruthy();
+      expect(await premium.findByText('suscripción activa/')).toBeTruthy();
+      const [, init] = fetchMock.mock.calls.find(([url, req]) => String(url).includes('/premium/subscription') && req?.method === 'POST')!;
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
+      expect(JSON.parse(String(init?.body))).toEqual({ plan: 'yearly', card_number: '4242 4242 4242 4242' });
+    });
+
+    it('una tarjeta rechazada no activa Premium e informa el motivo', async () => {
+      subscribeResponse = () =>
+        json({ type: 'about:blank', title: 'Payment Required', status: 402, code: 'payment_declined', reason: 'card_declined' }, 402);
+
+      const premium = await subscribeYearly();
+
+      expect(await premium.findByText(/No se activó Premium: la tarjeta fue rechazada/)).toBeTruthy();
+      expect(premium.queryByText('suscripción activa/')).toBeNull();
+    });
+
+    it('cancelar pide confirmación y Premium sigue hasta el fin del período', async () => {
+      subscription = sub('active');
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      renderSettings();
+      fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
+      const premium = within(screen.getByRole('region', { name: 'Discordia Premium' }));
+
+      fireEvent.click(await premium.findByRole('button', { name: 'Cancelar premium /' }));
+
+      expect(await premium.findByText(/Cancelada: Premium sigue hasta el/)).toBeTruthy();
+      expect(premium.queryByRole('button', { name: 'Cancelar premium /' })).toBeNull();
+      expect(fetchMock.mock.calls.some(([url, req]) => String(url).includes('/premium/subscription') && req?.method === 'DELETE')).toBe(true);
     });
   });
 

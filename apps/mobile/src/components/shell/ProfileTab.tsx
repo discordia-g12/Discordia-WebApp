@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { View } from 'react-native'
-import { toPreferredStatus, updateMyProfile, useSetMyStatusMutation, type Status } from '@discordia/core'
+import { toPreferredStatus, updateMyProfile, useMySubscriptionQuery, useSetMyStatusMutation, type Status } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import { ActionLink, Choice, SquareAvatar, Text, UnderlineInput } from '../../ui'
 import { useAuth, useUI } from '../../providers/AppProviders'
 import type { User } from '../../types'
+import { PremiumBadge } from '../profile/PremiumBadge'
 import { Screen } from './ShellScreen'
 
 const PRESENCE_OPTIONS: { value: Status; label: string }[] = [
@@ -51,6 +52,8 @@ export function ProfileTab({ user, inCall, onEditProfile, onOpenSettings, onLogo
   const customChanged = customStatus.trim() !== (user.customStatus ?? '')
 
   const setMyStatus = useSetMyStatusMutation()
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium
+  const premium = Boolean(useMySubscriptionQuery().data)
 
   // Se ve al instante; si Chat-Engine no la guarda, vuelve a la anterior
   const changePresence = (status: Status) => {
@@ -86,6 +89,7 @@ export function ProfileTab({ user, inCall, onEditProfile, onOpenSettings, onLogo
           <Text variant="meta" tone="muted">
             {statusLine(user, inCall)}
           </Text>
+          {premium && <PremiumBadge />}
         </View>
       </View>
 

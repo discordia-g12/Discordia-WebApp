@@ -23,6 +23,10 @@
   font-size: var(--font-body-small-size);
 }
 
+.premium {
+  margin: var(--space-2) 0 0 var(--space-4);
+}
+
 .section {
   display: flex;
   flex-direction: column;

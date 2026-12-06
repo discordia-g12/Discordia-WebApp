@@ -8,6 +8,7 @@ import {
   rememberCustomEmojis,
   splitCustomEmojis,
   suggestCustomEmojis,
+  usableCustomEmojis,
   type MessageEmoji,
 } from '../customEmojis';
 import { mentionsToText } from '../mentions';
@@ -115,5 +116,19 @@ describe('autocompletado', () => {
     expect(suggestCustomEmojis(list, 'PEL').map((e) => e.name)).toEqual(['pelota', 'pelotudo', 'la_pelota']);
     expect(suggestCustomEmojis(list, 'p')).toEqual([]);
     expect(suggestCustomEmojis(list, 'pel', 2)).toHaveLength(2);
+  });
+});
+
+describe('usableCustomEmojis', () => {
+  const e = (id: string, name: string, animated = false) => ({ id, name, imageUrl: `https://cdn/${name}.webp`, animated });
+  const own = { emojis: [e('1', 'pelota'), e('2', 'baile', true)] };
+  const other = { emojis: [e('3', 'mate'), e('4', 'pelota')] };
+
+  it('sin Premium deja afuera los animados', () => {
+    expect(usableCustomEmojis([own], false).map((x) => x.id)).toEqual(['1']);
+  });
+
+  it('con Premium, todos, con los del servidor del canal primero', () => {
+    expect(usableCustomEmojis([own, other], true).map((x) => x.id)).toEqual(['1', '2', '3', '4']);
   });
 });

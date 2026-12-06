@@ -5,6 +5,7 @@ import {
   canPinMessages,
   useAutoMarkChannelRead,
   useChannelMessagesQuery,
+  useMySubscriptionQuery,
   usePinnedMessagesQuery,
   useRolesQuery,
 } from '@discordia/core';
@@ -45,6 +46,8 @@ export function ChatPanel() {
     : true;
   const { data: realMessages, isLoading, hasOlder, isFetchingOlder, fetchOlder, loadUntil } = useChannelMessagesQuery(channelId);
   const { data: pinnedMessages } = usePinnedMessagesQuery(channelId);
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium: adjuntos de 50 MB
+  const premium = Boolean(useMySubscriptionQuery().data);
 
   // Menciones: miembros (con su perfil si ya llegó), roles del servidor y si puede usar @everyone y roles
   const memberUsers = useServerMemberUsers();
@@ -98,7 +101,7 @@ export function ChatPanel() {
       onPinMessage={actions.togglePin}
       pinnedMessages={pinnedMessages ?? []}
       canPinMessages={canPinMessages({ isDirect: false, canManageMessages })}
-      attachmentMaxBytes={attachmentLimitFor(currentServer?.boostLevel ?? 0)}
+      attachmentMaxBytes={attachmentLimitFor(currentServer?.boostLevel ?? 0, premium)}
       onLoadUntilMessage={loadUntil}
       onOpenUserProfile={openUserProfile}
       onOpenThread={

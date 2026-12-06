@@ -19,6 +19,15 @@ describe('OwnProfileScreen (rediseño)', () => {
     expect(preview.getByText('@mar · Ausente/')).toBeTruthy();
   });
 
+  it('la vista previa muestra la insignia solo con Premium', () => {
+    const { rerender } = render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={vi.fn()} />);
+    expect(screen.queryByText('premium/')).toBeNull();
+
+    rerender(<OwnProfileScreen currentUser={me} premium onBack={vi.fn()} onSave={vi.fn()} />);
+    const preview = within(screen.getByRole('article', { name: 'Así ven tu perfil' }));
+    expect(preview.getByText('premium/')).toBeTruthy();
+  });
+
   it('no deja guardar un nombre inválido y guarda uno válido', async () => {
     const onSave = vi.fn();
     render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={onSave} />);

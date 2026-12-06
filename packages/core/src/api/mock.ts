@@ -10,6 +10,7 @@ import type {
   Server,
 } from '../types';
 import type { Call, CallJoinResponse } from './calls';
+import type { UserPremium } from './payments';
 import type { ConversationWith, StartConversationRequest, StartConversationResponse } from './conversations';
 import type { SendFriendRequestPayload } from './friends';
 import type { GetMessagesOptions } from './messages';
@@ -44,6 +45,7 @@ export interface ApiMock {
   regenerateRecoveryCodes?(): Promise<TwoFactorRegenerateResponse>;
   getPublicProfile?(userId: string): Promise<PublicProfile>;
   getMutualServers?(userId: string): Promise<MutualServer[]>;
+  getUserPremium?(userId: string): Promise<UserPremium>;
   getFriends?(): Promise<PublicProfile[]>;
   removeFriend?(userId: string): Promise<void>;
   getFriendRequests?(): Promise<FriendRequests>;

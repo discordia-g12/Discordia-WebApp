@@ -7,6 +7,7 @@ import {
   formatAttachmentSize,
   ATTACHMENT_MAX_BYTES,
   BOOSTED_ATTACHMENT_MAX_BYTES,
+  PREMIUM_ATTACHMENT_MAX_BYTES,
   attachmentLimitFor,
 } from '../attachments';
 
@@ -60,6 +61,18 @@ describe('attachments api', () => {
       expect(
         validateAttachmentFile({ ...twelveMb, size: BOOSTED_ATTACHMENT_MAX_BYTES + 1 }, attachmentLimitFor(2))
       ).toBe('El archivo supera el tamaño máximo permitido de 25 MB.');
+    });
+
+    it('con Premium el límite es 50 MB en cualquier canal o DM, aunque el servidor no tenga mejoras', () => {
+      const thirtyMb = { name: 'grande.zip', type: 'application/zip', size: 30 * 1024 * 1024 };
+      expect([0, 2].map((level) => attachmentLimitFor(level, true))).toEqual([
+        PREMIUM_ATTACHMENT_MAX_BYTES,
+        PREMIUM_ATTACHMENT_MAX_BYTES,
+      ]);
+      expect(validateAttachmentFile(thirtyMb, attachmentLimitFor(0, true))).toBeNull();
+      expect(validateAttachmentFile({ ...thirtyMb, size: PREMIUM_ATTACHMENT_MAX_BYTES + 1 }, attachmentLimitFor(0, true))).toBe(
+        'El archivo supera el tamaño máximo permitido de 50 MB.'
+      );
     });
 
     it('la extensión y el tipo tienen que estar los dos permitidos (sin tipo, decide la extensión)', () => {
