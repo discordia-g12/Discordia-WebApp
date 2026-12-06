@@ -1,5 +1,5 @@
 /**
- * Payments: puntos y mejoras (boosts) de servidor. ADR-001 de Payments-Monetization-Service.
+ * Payments: puntos, mejoras (boosts) de servidor y Premium. ADRs en docs/ de Payments-Monetization-Service.
  *
  *   GET  /api/v1/points/packages            paquetes a la venta
  *   POST /api/v1/points/purchases           comprar (con Idempotency-Key)
@@ -8,9 +8,15 @@
  *   POST /api/v1/boosts/servers/{id}        boostear (con Idempotency-Key)
  *   DELETE /api/v1/boosts/{boostId}         retirar un boost propio (sin reembolso)
  *   GET  /api/v1/boosts/mine                mis boosts vigentes
+ *   GET  /api/v1/payments/premium/plans                 planes de Premium
+ *   GET  /api/v1/payments/premium/subscription          mi suscripción
+ *   POST /api/v1/payments/premium/subscription          suscribirse (con Idempotency-Key)
+ *   DELETE /api/v1/payments/premium/subscription        cancelar (sigue hasta el fin del período)
+ *   GET  /api/v1/payments/premium/users/{id}            si un usuario tiene Premium (insignia)
  */
 import { api } from './client';
 import { ApiError, NetworkError, TimeoutError } from './errors';
+import { getApiMock } from './mock';
 
 // ── Tipos ──
 
@@ -104,6 +110,34 @@ export interface BoostResult {
   balance: number;
 }
 
+export type PremiumPlanId = 'monthly' | 'yearly';
+
+export interface PremiumPlan {
+  /** premium_monthly, premium_yearly. */
+  id: string;
+  plan: PremiumPlanId;
+  priceCents: number;
+  currency: string;
+  periodDays: number;
+}
+
+export interface PremiumSubscription {
+  id: string;
+  plan: PremiumPlanId;
+  /** canceled: no se renueva, pero vale hasta `currentPeriodEnd`. past_due: se rechazó la renovación. */
+  status: 'active' | 'past_due' | 'canceled' | 'expired';
+  currentPeriodStart: string;
+  /** Premium vale hasta acá (también si está cancelada). */
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: string | null;
+}
+
+export interface UserPremium {
+  premium: boolean;
+  premiumUntil: string | null;
+}
+
 // ── Respuestas del backend (snake_case) ──
 
 interface PackageRaw {
@@ -168,6 +202,34 @@ interface ServerStatusRaw {
   active_boosts: number;
   level: number;
 }
+
+interface PremiumPlanRaw {
+  id: string;
+  plan: PremiumPlanId;
+  price_cents: number;
+  currency: string;
+  period_days: number;
+}
+
+interface SubscriptionRaw {
+  id: string;
+  plan: PremiumPlanId;
+  status: PremiumSubscription['status'];
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  canceled_at: string | null;
+}
+
+const mapSubscription = (raw: SubscriptionRaw): PremiumSubscription => ({
+  id: raw.id,
+  plan: raw.plan,
+  status: raw.status,
+  currentPeriodStart: raw.current_period_start,
+  currentPeriodEnd: raw.current_period_end,
+  cancelAtPeriodEnd: raw.cancel_at_period_end,
+  canceledAt: raw.canceled_at,
+});
 
 const mapPackage = (raw: PackageRaw): PointPackage => ({
   id: raw.id,
@@ -283,6 +345,54 @@ export async function getMyBoosts(serverId?: string): Promise<Boost[]> {
   return data.boosts.map(mapBoost);
 }
 
+// ── Premium ──
+
+const PREMIUM = '/api/v1/payments/premium';
+
+export async function getPremiumPlans(): Promise<PremiumPlan[]> {
+  const data = await api.get<{ plans: PremiumPlanRaw[] }>(`${PREMIUM}/plans`);
+  return data.plans.map((raw) => ({
+    id: raw.id,
+    plan: raw.plan,
+    priceCents: raw.price_cents,
+    currency: raw.currency,
+    periodDays: raw.period_days,
+  }));
+}
+
+/** Mi suscripción vigente (cancelada incluida, mientras no venza), o null. */
+export async function getMySubscription(): Promise<PremiumSubscription | null> {
+  const data = await api.get<{ premium: boolean; subscription: SubscriptionRaw | null }>(`${PREMIUM}/subscription`);
+  return data.subscription ? mapSubscription(data.subscription) : null;
+}
+
+export async function subscribePremium(
+  input: { plan: PremiumPlanId; cardNumber: string },
+  idempotencyKey: string
+): Promise<PremiumSubscription> {
+  const raw = await api.post<SubscriptionRaw>(
+    `${PREMIUM}/subscription`,
+    { plan: input.plan, card_number: input.cardNumber },
+    { idempotencyKey }
+  );
+  return mapSubscription(raw);
+}
+
+/** Cancela la renovación: Premium sigue hasta el fin del período ya pago. */
+export async function cancelPremium(): Promise<PremiumSubscription> {
+  return mapSubscription(await api.delete<SubscriptionRaw>(`${PREMIUM}/subscription`));
+}
+
+/** Si un usuario tiene Premium, para la insignia de su perfil. */
+export async function getUserPremium(userId: string): Promise<UserPremium> {
+  const mock = getApiMock();
+  if (mock?.getUserPremium) return mock.getUserPremium(userId);
+  const data = await api.get<{ premium: boolean; premium_until: string | null }>(
+    `${PREMIUM}/users/${encodeURIComponent(userId)}`
+  );
+  return { premium: data.premium, premiumUntil: data.premium_until };
+}
+
 // ── Idempotencia y textos ──
 
 /** Clave nueva para un intento de compra o de boost (UUID). */
@@ -335,6 +445,8 @@ export function purchaseErrorMessage(err: unknown): string {
         return 'Esa compra todavía se está procesando.';
       case 'unknown_package':
         return 'Ese paquete ya no está a la venta.';
+      case 'payment_gateway_unavailable':
+        return 'No pudimos procesar la tarjeta. No se cobró nada; probá de nuevo en un rato.';
       case 'validation_error':
         return 'Revisá el número de tarjeta.';
     }
@@ -343,6 +455,39 @@ export function purchaseErrorMessage(err: unknown): string {
   if (isOutcomeUnknown(err)) return 'No pudimos confirmar la compra. Probá de nuevo: no se cobra dos veces.';
   return 'No se pudo hacer la compra. Probá de nuevo.';
 }
+
+/** Mensaje para mostrar si no se pudo suscribir o cancelar Premium. */
+export function premiumErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'payment_declined': {
+        const reason = DECLINE_REASONS[String(err.extensions.reason)] ?? 'el pago fue rechazado';
+        return `No se activó Premium: ${reason}.`;
+      }
+      case 'payment_pending':
+        return 'No pudimos confirmar el pago. Si se cobró, Premium se activa en unos minutos; si no, no se cobra nada.';
+      case 'purchase_refunded':
+        return 'No pudimos activar Premium, así que devolvimos el pago. Probá de nuevo en un rato.';
+      case 'purchase_in_progress':
+        return 'Tu suscripción todavía se está procesando.';
+      case 'already_premium':
+        return 'Ya tenés Premium.';
+      case 'not_premium':
+        return 'No tenés una suscripción Premium activa.';
+      case 'payment_gateway_unavailable':
+        return 'No pudimos procesar la tarjeta. No se cobró nada; probá de nuevo en un rato.';
+      case 'validation_error':
+        return 'Revisá el número de tarjeta.';
+    }
+  }
+  if (err instanceof ApiError && err.status === 429) return TOO_MANY_REQUESTS;
+  if (isOutcomeUnknown(err)) return 'No pudimos confirmar la suscripción. Probá de nuevo: no se cobra dos veces.';
+  return 'No se pudo completar. Probá de nuevo.';
+}
+
+/** Código de Chat para una reacción con un emoji animado o de otro servidor sin Premium. */
+export const PREMIUM_REQUIRED_CODE = 'PREMIUM_REQUIRED';
+export const PREMIUM_REQUIRED_MESSAGE = 'Los emojis animados y los de otros servidores son un beneficio de Premium.';
 
 /** Mensaje para mostrar si no se pudo boostear o retirar (CA 2: incluye el saldo faltante). */
 export function boostErrorMessage(err: unknown): string {

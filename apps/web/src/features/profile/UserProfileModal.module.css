@@ -23,6 +23,18 @@
   font-size: var(--font-body-small-size);
 }
 
+.premium {
+  display: inline-block;
+  margin: var(--space-2) 0 0 var(--space-4);
+  padding: 0 var(--space-1);
+  font-size: var(--font-label-size);
+  font-weight: 700;
+  letter-spacing: var(--font-label-letter-spacing);
+  text-transform: uppercase;
+  background: var(--color-inverse-background);
+  color: var(--color-inverse-text);
+}
+
 .section {
   display: flex;
   flex-direction: column;

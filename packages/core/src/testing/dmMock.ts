@@ -19,6 +19,7 @@ export type DmMock = Required<
     ApiMock,
     | 'getPublicProfile'
     | 'getMutualServers'
+    | 'getUserPremium'
     | 'getFriends'
     | 'removeFriend'
     | 'getFriendRequests'
@@ -248,6 +249,10 @@ export function createDmMock({ blockedBy = [], ...callOptions }: DmMockOptions =
       return SERVERS.filter(
         (s) => s.members.some((m) => m.id === userId) && s.members.some((m) => m.id === CURRENT_USER_ID)
       ).map(({ id, name, iconUrl }) => ({ id, name, ...(iconUrl ? { iconUrl } : {}) }));
+    },
+
+    async getUserPremium(userId) {
+      return USERS[userId]?.isPremium ? { premium: true, premiumUntil: '2099-01-01T00:00:00Z' } : { premium: false, premiumUntil: null };
     },
 
     async getFriends() {

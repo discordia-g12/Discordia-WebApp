@@ -42,7 +42,7 @@ describe('attachments api', () => {
         type: 'image/png',
         size: ATTACHMENT_MAX_BYTES + 1,
       });
-      expect(err).toBe('El archivo supera el tamaño máximo permitido de 10 MB.');
+      expect(err).toBe('El archivo supera el tamaño máximo permitido de 50 MB.');
     });
   });
 

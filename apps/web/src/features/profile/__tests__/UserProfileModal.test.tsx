@@ -47,6 +47,25 @@ describe('UserProfileModal', () => {
     expect(getMutualServers).toHaveBeenCalledWith('google-oauth2|alias');
   });
 
+  it('muestra la insignia de Premium, consultada con el id con el que se abrió', async () => {
+    const getUserPremium = vi.fn().mockResolvedValue({ premium: true, premiumUntil: '2027-01-01T00:00:00Z' });
+    renderProfile('u1', undefined, (mock) => {
+      mock.getUserPremium = getUserPremium;
+    });
+
+    expect(await screen.findByText('premium/')).toBeTruthy();
+    expect(getUserPremium).toHaveBeenCalledWith('u1');
+  });
+
+  it('sin Premium no muestra la insignia', async () => {
+    renderProfile('u1', undefined, (mock) => {
+      mock.getUserPremium = vi.fn().mockResolvedValue({ premium: false, premiumUntil: null });
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'Sofia Rossi' })).toBeTruthy();
+    expect(screen.queryByText('premium/')).toBeNull();
+  });
+
   it('a un amigo se le puede escribir y bloquear, pero no agregar', async () => {
     const { onClose } = renderProfile('u1');
 

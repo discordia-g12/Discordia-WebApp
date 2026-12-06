@@ -2,7 +2,11 @@ import { api, getClientConfig } from './client';
 import { appendFile, UploadableFile } from './images';
 import type { MessageAttachment } from '../types';
 
-export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+/**
+ * El máximo que acepta Chat (50 MB, con Premium). El límite de cada envío depende del servidor (boost) y de si el
+ * autor tiene Premium: lo aplica Chat y responde 413 con el límite que corresponde, que se muestra como error.
+ */
+export const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export const ATTACHMENT_ALLOWED_EXTENSIONS = [
   '.jpg',
@@ -67,7 +71,7 @@ export function validateAttachmentFile(file: {
   size?: number;
 }): string | null {
   if (file.size !== undefined && file.size > ATTACHMENT_MAX_BYTES) {
-    return 'El archivo supera el tamaño máximo permitido de 10 MB.';
+    return 'El archivo supera el tamaño máximo permitido de 50 MB.';
   }
 
   const name = file.name || '';
