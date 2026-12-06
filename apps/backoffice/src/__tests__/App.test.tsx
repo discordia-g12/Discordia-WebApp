@@ -56,7 +56,7 @@ describe('backoffice', () => {
     vi.unstubAllGlobals();
   });
 
-  it('el staff ve el backoffice: Usuarios ya funciona y lo que falta dice "próximamente"', async () => {
+  it('el staff ve el backoffice: ninguna sección dice "próximamente"', async () => {
     setAuthDriver(fakeDriver(async () => tokenWith('staff')));
     renderApp();
 
@@ -71,7 +71,8 @@ describe('backoffice', () => {
     expect(screen.queryByText('próximamente')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /expedientes/i }));
-    expect(screen.getAllByText('próximamente').length).toBeGreaterThan(0);
+    expect(await screen.findByText('ningún expediente abierto')).toBeTruthy();
+    expect(screen.queryByText('próximamente')).toBeNull();
   });
 
   it('cada sección tiene su URL y Observabilidad enlaza a Grafana', async () => {

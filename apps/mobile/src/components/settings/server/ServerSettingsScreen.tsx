@@ -26,6 +26,7 @@ import { SettingsCell, SettingsScreen, type SettingsSection } from '../SettingsS
 import { RoleSaveBar, RolesSection } from './RolesSection'
 import { BansSection, MembersSection } from './MembersSection'
 import { AuditSection } from './AuditSection'
+import { ReportsSection } from './ReportsSection'
 import { BannedWordsSection } from './BannedWordsSection'
 import { EmojisSection } from './EmojisSection'
 import { BoostSection } from './BoostSection'
@@ -34,7 +35,16 @@ import { remoteImage } from '../../../utils/remoteImage'
 import { MemberGrowthChart } from '../../servers/MemberGrowthChart'
 import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics'
 
-export type ServerSettingsSection = 'overview' | 'roles' | 'members' | 'bans' | 'bannedWords' | 'emojis' | 'audit' | 'boost'
+export type ServerSettingsSection =
+  | 'overview'
+  | 'roles'
+  | 'members'
+  | 'bans'
+  | 'bannedWords'
+  | 'emojis'
+  | 'audit'
+  | 'reports'
+  | 'boost'
 type Section = ServerSettingsSection
 
 // Las secciones que tienen backend: canales se maneja desde la barra de canales, las notificaciones del
@@ -47,6 +57,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'bannedWords', label: 'Palabras' },
   { id: 'emojis', label: 'Emojis' },
   { id: 'audit', label: 'Auditoría' },
+  { id: 'reports', label: 'Reportes' },
   { id: 'boost', label: 'Mejoras' },
 ]
 
@@ -164,6 +175,8 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
       {section === 'emojis' && <EmojisSection emojis={emojis} onConfirm={(copy, action) => setPending({ ...copy, action })} />}
 
       {section === 'audit' && <AuditSection serverId={server.id} />}
+
+      {section === 'reports' && <ReportsSection serverId={serverId} channels={channels} />}
 
       {section === 'boost' && (
         <>

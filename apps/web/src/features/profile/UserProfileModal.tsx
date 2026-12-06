@@ -19,6 +19,11 @@ export interface UserProfileModalProps {
   currentUserId?: string;
   onClose: () => void;
   onEditProfile?: () => void;
+  /**
+   * Reportar a este usuario a los moderadores del servidor abierto (historia #62). Solo se pasa adentro de un
+   * servidor: en el inicio no hay a quién reportarlo. Recibe el id con el que se abrió y el nombre a mostrar.
+   */
+  onReport?: (userId: string, displayName: string) => void;
 }
 
 /**
@@ -26,7 +31,7 @@ export interface UserProfileModalProps {
  * el estado con barra final, la bio, desde cuándo está, los servidores en común y las acciones. Suspendido o
  * inexistente: "perfil no disponible", igual en los dos casos.
  */
-export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile }: UserProfileModalProps) {
+export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile, onReport }: UserProfileModalProps) {
   const { data: profile, isLoading, error, refetch } = usePublicProfileQuery(userId);
 
   if (isLoading) {
@@ -61,6 +66,7 @@ export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile
       isSelf={userId === currentUserId}
       onClose={onClose}
       onEditProfile={onEditProfile}
+      onReport={onReport}
     />
   );
 }
@@ -71,6 +77,7 @@ function LoadedProfile({
   isSelf,
   onClose,
   onEditProfile,
+  onReport,
 }: {
   /** El id con el que se abrió: los miembros están guardados con el `sub` crudo, que puede no ser el canónico. */
   openedId: string;
@@ -78,6 +85,7 @@ function LoadedProfile({
   isSelf: boolean;
   onClose: () => void;
   onEditProfile?: () => void;
+  onReport?: (userId: string, displayName: string) => void;
 }) {
   const relationship = useRelationshipActions();
   const { data: presence } = usePresenceQuery([profile.id]);
@@ -126,6 +134,7 @@ function LoadedProfile({
                 {label}
               </ActionLink>
             ))}
+            {onReport && <ActionLink onPress={() => onReport(openedId, user.displayName)}>reportar</ActionLink>}
           </span>
         )}
       </ModalActions>

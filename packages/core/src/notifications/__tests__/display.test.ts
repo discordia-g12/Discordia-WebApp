@@ -63,3 +63,17 @@ describe('destino del aviso', () => {
     }
   });
 });
+
+describe('aviso de un reporte (moderadores)', () => {
+  const report: AppNotification = { ...base, reason: 'report', messageId: 'r1', preview: 'insultos' };
+
+  it('título y lugar, con o sin mensaje', () => {
+    expect(notificationTitle('report', 'Ana')).toBe('Nuevo reporte para revisar');
+    expect(notificationPlace(report, 'general')).toBe('Reporte de un mensaje en #general');
+    expect(notificationPlace({ ...report, channelId: '' })).toBe('Reporte de un usuario');
+  });
+
+  it('lleva a la cola de reportes del servidor', () => {
+    expect(notificationDestination(report)).toEqual({ kind: 'reports', serverId: 's1', reportId: 'r1' });
+  });
+});

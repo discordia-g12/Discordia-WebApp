@@ -160,6 +160,8 @@ export const SETTINGS_SECTION_PERMISSIONS: Record<string, string[]> = {
   moderation: ['MANAGE_SERVER', 'ADMINISTRATOR', 'BAN_MEMBERS', 'KICK_MEMBERS', 'MANAGE_ROLES', 'MANAGE_CHANNELS', 'VIEW_AUDIT_LOG'],
   audit: ['MANAGE_SERVER', 'ADMINISTRATOR', 'BAN_MEMBERS', 'KICK_MEMBERS', 'MANAGE_ROLES', 'MANAGE_CHANNELS', 'VIEW_AUDIT_LOG'],
   emojis: ['MANAGE_SERVER'],
+  // Cola de reportes: los mismos permisos con los que Server-Roles dice que alguien modera (ADR-010 de Notification)
+  reports: ['ADMINISTRATOR', 'MANAGE_SERVER', 'BAN_MEMBERS', 'KICK_MEMBERS', 'MUTE_MEMBERS', 'VIEW_AUDIT_LOG'],
 };
 
 /** La sección de ajustes se muestra: no pide permisos o el usuario tiene alguno de los suyos. */

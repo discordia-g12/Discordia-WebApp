@@ -20,6 +20,7 @@ export * from './api/channelLayout';
 export * from './api/servers';
 export * from './api/roles';
 export * from './api/moderation';
+export * from './api/reports';
 export * from './api/emojis';
 export * from './api/serverTransfer';
 export * from './api/messages';
@@ -78,6 +79,7 @@ export * from './admin/platformMetrics';
 // Backoffice de staff: suspender y reactivar cuentas (Auth-User, ADR-002)
 export * from './admin/userSuspensions';
 export * from './admin/serverSuspensions';
+export * from './admin/caseFiles';
 export * from './api/serverMetrics';
 
 // Chat: fechas y agrupado de los mensajes; tiempo real sin React

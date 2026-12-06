@@ -37,6 +37,17 @@ export interface OpenThread {
   serverId: string | null;
 }
 
+/**
+ * Qué se está por reportar (historia #62): un mensaje o un miembro del servidor. `label` es cómo se nombra en el
+ * modal ("el mensaje de Ana", "a Ana"); `preview`, el comienzo del mensaje, para que se sepa cuál es.
+ */
+export type ReportTarget =
+  | { serverId: string; targetType: 'message'; messageId: string; label: string; preview?: string }
+  | { serverId: string; targetType: 'user'; userId: string; label: string };
+
+/** Sección de los ajustes del servidor con la que abrirlos (el aviso de un reporte abre "reportes"). */
+export type ServerSettingsSectionId = 'reports';
+
 interface ConfirmState {
   action: ConfirmAction;
   /** Nombre de lo que se confirma (servidor, canal de voz destino). */
@@ -76,6 +87,10 @@ export interface UIState {
   channelModalCategoryId: string | undefined;
   /** Canal que se está editando. */
   targetChannelForAction: Channel | null;
+  /** Mensaje o miembro que se está reportando. */
+  reportTarget: ReportTarget | null;
+  /** Sección con la que abrir los ajustes del servidor; la consume ServerSettingsScreen. */
+  serverSettingsSection: ServerSettingsSectionId | null;
 
   // ── Avisos ──
   toast: ToastState | null;
@@ -106,6 +121,10 @@ export interface UIState {
   openCreateChannel: (categoryId?: string) => void;
   /** Abre el modal de editar un canal. */
   openEditChannel: (channel: Channel) => void;
+  /** Abre el modal para reportar un mensaje o un miembro. */
+  openReport: (target: ReportTarget) => void;
+  /** Abre los ajustes del servidor elegido en una sección. */
+  openServerSettingsSection: (section: ServerSettingsSectionId | null) => void;
 
   showToast: (message: string, type?: ToastType, action?: ToastAction) => void;
   dismissToast: () => void;
@@ -132,6 +151,8 @@ export const useUIStore = create<UIState>((set) => ({
   pendingVoiceChannelId: null,
   channelModalCategoryId: undefined,
   targetChannelForAction: null,
+  reportTarget: null,
+  serverSettingsSection: null,
 
   toast: null,
 
@@ -170,6 +191,8 @@ export const useUIStore = create<UIState>((set) => ({
   setPendingVoiceChannelId: (pendingVoiceChannelId) => set({ pendingVoiceChannelId }),
   openCreateChannel: (channelModalCategoryId) => set({ channelModalCategoryId, activeModal: 'create-channel' }),
   openEditChannel: (targetChannelForAction) => set({ targetChannelForAction, activeModal: 'edit-channel' }),
+  openReport: (reportTarget) => set({ reportTarget, activeModal: 'report' }),
+  openServerSettingsSection: (serverSettingsSection) => set({ serverSettingsSection, appView: 'server-settings' }),
 
   showToast: (message, type = 'info', action) => {
     const id = ++lastToastId;

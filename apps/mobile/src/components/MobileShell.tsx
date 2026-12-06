@@ -22,6 +22,7 @@ import MessageList from './chat/MessageList'
 import ThreadScreen, { type OpenThread } from './chat/ThreadScreen'
 import { NotificationsTab } from './shell/NotificationsTab'
 import MessageActionsModal from './chat/MessageActionsModal'
+import ReportModal, { type ReportTarget } from './reports/ReportModal'
 import PinnedMessagesModal from './chat/PinnedMessagesModal'
 import MessageSearchModal from './chat/MessageSearchModal'
 import EditMessageModal from './chat/EditMessageModal'
@@ -204,6 +205,8 @@ export default function MobileShell() {
     setActionTargetMessage(message)
   }
   const [editingMessage, setEditingMessage] = useState<Message | null>(null)
+  // Mensaje o miembro que se está reportando a los moderadores (historia #62)
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   // Lista de fijados del canal abierto
   const [pinnedOpen, setPinnedOpen] = useState(false)
   // Mensaje fijado al que se está yendo (MessageList lo centra y lo marca)
@@ -737,6 +740,14 @@ export default function MobileShell() {
 
   /** Lleva a donde pasó lo del aviso (de la bandeja o un push tocado) y, si es de un hilo, lo abre. */
   const openDestination = (destination: NotificationDestination) => {
+    // Un reporte nuevo (a los moderadores): la cola en los ajustes de ese servidor
+    if (destination.kind === 'reports') {
+      setTab('servers')
+      selectServer(destination.serverId)
+      setScreen('channels')
+      setServerSettings('reports')
+      return
+    }
     switch (destination.kind) {
       case 'channel':
         setTab('servers')
@@ -1220,7 +1231,18 @@ export default function MobileShell() {
         }}
       />
       <EditProfileModal visible={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
-      <PublicProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} onMessage={openDirectMessage} />
+      <PublicProfileModal
+        userId={profileUserId}
+        onClose={() => setProfileUserId(null)}
+        onMessage={openDirectMessage}
+        onReport={
+          tab === 'servers' && server
+            ? (userId, displayName) =>
+                setReportTarget({ serverId: server.id, targetType: 'user', userId, label: `a ${displayName}` })
+            : undefined
+        }
+      />
+      <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
       <MessageActionsModal
         visible={!!actionTargetMessage}
         message={actionTargetMessage}
@@ -1254,6 +1276,18 @@ export default function MobileShell() {
         onTogglePin={() => {
           if (actionTargetMessage) handleTogglePin(actionTargetMessage)
         }}
+        onReport={
+          actionTargetMessage && server && !isConversationId(actionTargetMessage.channelId)
+            ? () =>
+                setReportTarget({
+                  serverId: server.id,
+                  targetType: 'message',
+                  messageId: actionTargetMessage.id,
+                  label: `el mensaje de ${describeUser(actionTargetMessage.authorId).name}`,
+                  preview: actionTargetMessage.content,
+                })
+            : undefined
+        }
         onClose={() => setActionTargetMessage(null)}
       />
       <PinnedMessagesModal

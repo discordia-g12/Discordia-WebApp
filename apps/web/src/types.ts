@@ -62,6 +62,7 @@ export type Modal =
   | 'create-category'
   | 'platform-status'
   | 'notifications'
+  | 'report'
   | null;
 
 /** Acciones críticas que requieren confirmación explícita del usuario. */

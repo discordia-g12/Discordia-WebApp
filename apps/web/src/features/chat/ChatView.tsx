@@ -39,7 +39,7 @@ import {
 } from '@discordia/core';
 import type { Channel, Message, MessageAttachment, Role, Status, User } from '../../types';
 import { ActionLink, IconButton, IconMenu, Skeleton, SquareAvatar, transitions } from '../../ui';
-import { showToast } from '../../app/uiStore';
+import { showToast, useUIStore } from '../../app/uiStore';
 import { usePreferences } from '../../app/preferences';
 import {
   EMOJI_CATEGORIES,
@@ -1060,6 +1060,26 @@ function MessageRow({
               <li>
                 <button type="button" onClick={() => chat.handleTogglePin(msg)}>
                   {msg.isPinned ? 'desfijar mensaje' : 'fijar mensaje'}
+                </button>
+              </li>
+            )}
+            {/* Reportar a los moderadores (historia #62): solo en un servidor y mensajes de otros */}
+            {serverId && !isAuthor && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    chat.setActiveContextMenuMessageId(null);
+                    useUIStore.getState().openReport({
+                      serverId,
+                      targetType: 'message',
+                      messageId: msg.id,
+                      label: `el mensaje de ${author.displayName}`,
+                      preview: mentionsToText(msg.content, names),
+                    });
+                  }}
+                >
+                  reportar mensaje
                 </button>
               </li>
             )}

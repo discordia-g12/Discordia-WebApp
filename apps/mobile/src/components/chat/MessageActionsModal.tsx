@@ -25,6 +25,8 @@ interface MessageActionsModalProps {
   /** Si puede fijar este mensaje (canPinMessage de core). */
   canPin?: boolean
   onTogglePin?: () => void
+  /** Reportar el mensaje a los moderadores (historia #62). Solo en un servidor y en mensajes de otros. */
+  onReport?: () => void
   onClose: () => void
 }
 
@@ -43,6 +45,7 @@ export default function MessageActionsModal({
   onDelete,
   canPin = false,
   onTogglePin,
+  onReport,
   onClose,
 }: MessageActionsModalProps) {
   const styles = useStyles()
@@ -248,6 +251,18 @@ export default function MessageActionsModal({
                   }}
                 >
                   editar mensaje
+                </ActionLink>
+              )}
+
+              {onReport && !isAuthor && (
+                <ActionLink
+                  size="bodySmall"
+                  onPress={() => {
+                    handleClose()
+                    onReport()
+                  }}
+                >
+                  reportar mensaje
                 </ActionLink>
               )}
 
