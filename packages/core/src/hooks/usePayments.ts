@@ -1,6 +1,11 @@
-import { useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useRef } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/session';
+import { getServerEmojis } from '../api/emojis';
+import { usableCustomEmojis } from '../chat/customEmojis';
+import type { CustomReactionEmoji } from '../chat/reactions';
+import type { ServerEmoji } from '../types';
+import { useServersQuery } from './useApi';
 import {
   boostServer,
   cancelPremium,
@@ -184,4 +189,50 @@ export function useRemoveMyBoost(serverId: string) {
     },
     onSettled: () => invalidateBoosts(queryClient, serverId),
   });
+}
+
+export interface ServerEmojiGroup {
+  serverId: string;
+  serverName?: string;
+  emojis: ServerEmoji[];
+}
+
+/**
+ * Los emojis personalizados para escribir o reaccionar en un canal de `serverId` (null: no se piden). Sin Premium,
+ * el grupo del servidor del canal; con Premium, también uno por cada otro servidor del que es miembro. `usable` son
+ * los que Server-Roles acepta (isEmojiLocked dice cuáles mostrar bloqueados). Comparte caché con useServerEmojisQuery.
+ */
+export function useUsableServerEmojis(serverId: string | null): {
+  premium: boolean;
+  groups: ServerEmojiGroup[];
+  usable: CustomReactionEmoji[];
+} {
+  const status = useSession((s) => s.status);
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium
+  const premium = Boolean(useMySubscriptionQuery().data);
+  const servers = useServersQuery().data;
+  const ids = useMemo(
+    () =>
+      serverId
+        ? [serverId, ...(premium ? (servers ?? []).map((server) => server.id).filter((id) => id !== serverId) : [])]
+        : [],
+    [serverId, premium, servers]
+  );
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['server-emojis', id],
+      queryFn: () => getServerEmojis(id),
+      enabled: status === 'authenticated',
+    })),
+  });
+  // useQueries devuelve un arreglo nuevo en cada render: se recalcula solo cuando cambian los datos
+  const dataKey = results.map((result) => result.dataUpdatedAt).join();
+  return useMemo(() => {
+    const groups = ids.map((id, index) => ({
+      serverId: id,
+      serverName: servers?.find((server) => server.id === id)?.name,
+      emojis: results[index]?.data?.emojis ?? [],
+    }));
+    return { premium, groups, usable: usableCustomEmojis(groups, premium) };
+  }, [dataKey, ids, premium, servers]); // eslint-disable-line react-hooks/exhaustive-deps
 }

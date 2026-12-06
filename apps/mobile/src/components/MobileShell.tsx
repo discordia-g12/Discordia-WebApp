@@ -54,6 +54,8 @@ import type { VoiceChannelParticipant } from './channels/VoiceChannelParticipant
 import { isVoiceSupported } from '../utils/voice'
 import {
   ApiError,
+  PREMIUM_REQUIRED_CODE,
+  PREMIUM_REQUIRED_MESSAGE,
   canStartThread,
   useNotificationsQuery,
   notificationDestination,
@@ -456,7 +458,12 @@ export default function MobileShell() {
       try {
         await toggleReaction(channelId, messageId, emoji, custom)
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'No se pudo actualizar la reacción'
+        const msg =
+          err instanceof ApiError && err.code === PREMIUM_REQUIRED_CODE
+            ? PREMIUM_REQUIRED_MESSAGE
+            : err instanceof Error
+              ? err.message
+              : 'No se pudo actualizar la reacción'
         showToast(msg, 'error')
       }
     },

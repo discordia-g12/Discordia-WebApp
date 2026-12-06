@@ -6,6 +6,7 @@ import {
   useMutualServersQuery,
   usePresenceQuery,
   usePublicProfileQuery,
+  useUserPremiumQuery,
   type PublicProfile,
 } from '@discordia/core'
 import { useRelationshipActions } from '../../hooks/useRelationshipActions'
@@ -69,6 +70,8 @@ function ProfileDetails({
   // Con el id con el que se abrió: los miembros están guardados con el `sub` crudo y un alias no pierde servidores
   const mutualServers = useMutualServersQuery(userId)
   const { data: presence } = usePresenceQuery([userId])
+  // Payments guarda Premium con el `sub` del token, que es el id con el que se abrió
+  const { data: premium } = useUserPremiumQuery(userId)
   const relation = useRelationshipActions(userId, profile)
   const actions = dmActions({ relationship: profile.relationship })
   const [confirming, setConfirming] = useState<'block' | 'remove' | null>(null)
@@ -86,6 +89,11 @@ function ProfileDetails({
             @{profile.username}
           </Text>
           {!!profile.customStatus && <Text variant="bodySmall">{profile.customStatus}</Text>}
+          {premium?.premium && (
+            <Text variant="label" tone="inverse" style={styles.premium}>
+              premium/
+            </Text>
+          )}
         </View>
       </View>
 
@@ -198,6 +206,7 @@ const useStyles = makeStyles(t => ({
   flex: { flex: 1, gap: t.space[1] },
   identity: { flexDirection: 'row', alignItems: 'center', gap: t.space[4] },
   block: { gap: t.space[2] },
+  premium: { alignSelf: 'flex-start', paddingHorizontal: t.space[1], backgroundColor: t.colors.inverseBackground },
   server: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
   links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: t.space[5], rowGap: t.space[3] },
 }))

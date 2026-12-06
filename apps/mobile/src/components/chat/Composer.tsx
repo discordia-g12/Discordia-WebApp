@@ -7,7 +7,7 @@ import {
   encodeCustomEmojis,
   rememberCustomEmojis,
   suggestCustomEmojis,
-  useServerEmojisQuery,
+  useUsableServerEmojis,
   type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles, useTheme } from '../../theme'
@@ -68,14 +68,12 @@ export default function Composer({
   // con el token (`<:nombre:id>`), así envía y edita sin enterarse.
   const [picked, setPicked] = useState<CustomReactionEmoji[]>([])
 
-  // Los emojis del servidor: con ellos, un :nombre: escrito a mano se pasa a token, y se sugieren al tipear `:`
-  const serverEmojis = useServerEmojisQuery(blockedMessage === null ? (serverId ?? null) : null).data?.emojis
+  // Los emojis que puede usar (los del servidor o, con Premium, los de todos sus servidores): con ellos, un :nombre:
+  // escrito a mano se pasa a token, y se sugieren al tipear `:`
+  const { usable } = useUsableServerEmojis(blockedMessage === null ? (serverId ?? null) : null)
   const known = useMemo<CustomReactionEmoji[]>(
-    () => [
-      ...picked,
-      ...(serverEmojis ?? []).map(e => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated })),
-    ],
-    [picked, serverEmojis],
+    () => [...picked, ...usable.map(e => ({ id: e.id, name: e.name, imageUrl: e.imageUrl, animated: e.animated }))],
+    [picked, usable],
   )
   const shown = customEmojisToText(value)
   // El `:consulta` que se está escribiendo al final del texto (en el celu casi siempre se escribe al final)

@@ -15,10 +15,11 @@ import { makeStyles, useThemePreference, type ThemePreference } from '../../../t
 import { ActionLink, BlockButton, Choice, SquareAvatar, Text, UnderlineInput } from '../../../ui'
 import { Feedback, SettingsCell, SettingsRow, SettingsScreen, Switch, type SettingsSection } from '../SettingsScreen'
 import { PointsSection } from './PointsSection'
+import { PremiumSection } from './PremiumSection'
 
 type Section = 'account' | 'billing' | 'experience'
 
-// Voz y Premium no se guardan todavía en el backend: en mobile se suman cuando lo hagan. Factura tiene los puntos
+// Voz no se guarda todavía en el backend: en mobile se suma cuando lo haga. Factura tiene Premium y los puntos
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'account', label: 'Cuenta' },
   { id: 'billing', label: 'Factura' },
@@ -378,7 +379,12 @@ export function UserSettingsScreen({ visible, onClose, onEditProfile, onLogout }
         </>
       )}
 
-      {section === 'billing' && <PointsSection />}
+      {section === 'billing' && (
+        <>
+          <PremiumSection />
+          <PointsSection />
+        </>
+      )}
 
       {section === 'experience' && (
         <>
