@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { ChatView } from '../ChatView';
+import { forgetEmojiCaches } from '../useChatViewState';
 import type { Channel, Message, User } from '../../../types';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -47,6 +48,12 @@ vi.mock('@discordia/core', async (importOriginal) => {
       ],
     }),
     useMySubscriptionQuery: () => ({ data: premium.active ? { id: 'sub1', status: 'active' } : null }),
+    // Lo mismo para el autocompletado y el envío de :nombre: escritos a mano
+    getMySubscription: async () => (premium.active ? { id: 'sub1', status: 'active' } : null),
+    getServers: async () => [
+      { id: 'srv-1', name: 'Torton' },
+      { id: 'srv-2', name: 'Mateada' },
+    ],
   };
 });
 
@@ -61,6 +68,7 @@ const msg = (id: string, content: string, extra: Partial<Message> = {}) =>
 describe('ChatView con emojis personalizados', () => {
   afterEach(() => {
     premium.active = false;
+    forgetEmojiCaches();
   });
 
   it('sin Premium: los animados quedan bloqueados y no aparecen los de otros servidores', () => {
@@ -167,6 +175,40 @@ describe('ChatView con emojis personalizados', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onSendMessage).toHaveBeenCalledWith(`hola <:pelota:${ID}>`, undefined, undefined));
+  });
+
+  it('sin Premium no sugiere los animados ni los de otros servidores, y no los pasa a token', async () => {
+    const onSendMessage = vi.fn();
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: ':pe', selectionStart: 3 } });
+    expect(await screen.findByRole('option', { name: /:pelota:/ })).toBeTruthy();
+    fireEvent.change(input, { target: { value: ':ba', selectionStart: 3 } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('option', { name: /:baile:/ })).toBeNull();
+    fireEvent.change(input, { target: { value: ':ma', selectionStart: 3 } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('option', { name: /:mate:/ })).toBeNull();
+
+    fireEvent.change(input, { target: { value: ':mate: :baile:' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onSendMessage).toHaveBeenCalledWith(':mate: :baile:', undefined, undefined));
+  });
+
+  it('con Premium sugiere los de otros servidores y envía el token con su id', async () => {
+    premium.active = true;
+    const onSendMessage = vi.fn();
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'che :ma', selectionStart: 7 } });
+    expect(await screen.findByRole('option', { name: /:mate:/ })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('che :mate: ');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onSendMessage).toHaveBeenCalledWith(`che <:mate:${OTHER_ID}>`, undefined, undefined));
   });
 
   it('no sugiere con una sola letra ni en un DM', async () => {
