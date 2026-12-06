@@ -5,6 +5,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserSettingsScreen } from '../user/UserSettingsScreen';
 import type { User } from '../../../types';
 import { DEFAULT_PREFERENCES, usePreferences } from '../../../app/preferences';
+import { goToCheckout } from '../user/checkoutReturn';
+
+vi.mock('../user/checkoutReturn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../user/checkoutReturn')>()),
+  goToCheckout: vi.fn(),
+}));
 
 const user = { id: 'me', username: 'mar', displayName: 'Mar', status: 'online', bio: '' } as unknown as User;
 
@@ -80,39 +86,32 @@ describe('UserSettingsScreen (rediseño)', () => {
     });
     let subscription: ReturnType<typeof sub> | null;
     let subscribeResponse: () => Response;
+    let paymentResponse: () => Response;
+    const payment = (kind: string, status: string, failure_reason: string | null = null) =>
+      json({
+        id: 'pay1',
+        kind,
+        status,
+        product_id: kind === 'points' ? 'points_500' : 'premium_yearly',
+        failure_reason,
+        created_at: '2026-11-29T12:00:00Z',
+        completed_at: status === 'completed' ? '2026-11-29T12:00:01Z' : null,
+      });
 
     beforeEach(() => {
       balance = 0;
       subscription = null;
-      subscribeResponse = () => {
-        subscription = sub('active');
-        return json(subscription, 201);
-      };
-      purchaseResponse = () => {
-        balance += 500;
-        return json(
-          {
-            purchase: {
-              id: 'p1',
-              status: 'completed',
-              package_id: 'points_500',
-              points: 500,
-              price_cents: 499,
-              currency: 'USD',
-              created_at: '2026-11-29T12:00:00Z',
-              completed_at: '2026-11-29T12:00:01Z',
-            },
-            balance,
-          },
-          201
-        );
-      };
+      vi.mocked(goToCheckout).mockClear();
+      subscribeResponse = () => json({ payment_id: 'pay1', status: 'pending', checkout_url: 'https://mp/subscribe' }, 202);
+      purchaseResponse = () => json({ payment_id: 'pay1', status: 'pending', checkout_url: 'https://mp/checkout' }, 202);
+      paymentResponse = () => payment('points', 'completed');
       fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes('/points/packages')) {
           return json({ packages: [{ id: 'points_500', points: 500, price_cents: 499, currency: 'USD' }] });
         }
         if (url.includes('/points/purchases') && init?.method === 'POST') return purchaseResponse();
+        if (url.includes('/payments/pay1')) return paymentResponse();
         if (url.includes('/points/wallet')) return json({ balance, movements: [], next_cursor: null });
         if (url.includes('/premium/plans')) {
           return json({
@@ -137,64 +136,79 @@ describe('UserSettingsScreen (rediseño)', () => {
       useSession.setState({ status: 'authenticated' });
     });
 
-    afterEach(() => useSession.setState({ status: 'bootstrapping' }));
+    afterEach(() => {
+      useSession.setState({ status: 'bootstrapping' });
+      window.history.replaceState(null, '', '/');
+    });
 
-    async function buy() {
+    it('comprar un paquete va a Mercado Pago, sin tarjeta y con Idempotency-Key', async () => {
       renderSettings();
       fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
       const points = within(screen.getByRole('region', { name: 'Puntos' }));
       fireEvent.click(await points.findByRole('button', { name: '_comprar' }));
-      fireEvent.change(points.getByLabelText('número de tarjeta'), { target: { value: '4242 4242 4242 4242' } });
-      fireEvent.click(points.getByRole('button', { name: 'Pagar /' }));
-      return points;
-    }
+      expect(points.queryByLabelText('número de tarjeta')).toBeNull();
+      fireEvent.click(points.getByRole('button', { name: 'Pagar con Mercado Pago /' }));
 
-    it('compra un paquete: acredita los puntos y manda Idempotency-Key', async () => {
-      const points = await buy();
-
-      expect(await points.findByText(/Se acreditaron 500 puntos/)).toBeTruthy();
+      await waitFor(() => expect(goToCheckout).toHaveBeenCalledWith('https://mp/checkout'));
       const [, init] = fetchMock.mock.calls.find(([url, req]) => String(url).includes('/points/purchases') && req?.method === 'POST')!;
       expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
-      expect(JSON.parse(String(init?.body))).toEqual({ package_id: 'points_500', card_number: '4242 4242 4242 4242' });
+      expect(JSON.parse(String(init?.body))).toEqual({ package_id: 'points_500' });
     });
 
-    it('un pago rechazado no acredita e informa el motivo', async () => {
-      purchaseResponse = () =>
-        json({ type: 'about:blank', title: 'Payment Required', status: 402, code: 'payment_declined', reason: 'card_declined' }, 402);
+    it('al volver de Mercado Pago abre FACTURA, muestra que se acreditaron y limpia la URL', async () => {
+      window.history.replaceState(null, '', '/?payment=pay1');
+      renderSettings();
 
-      const points = await buy();
-
-      expect(await points.findByText(/No se acreditaron puntos: la tarjeta fue rechazada/)).toBeTruthy();
+      const points = within(screen.getByRole('region', { name: 'Puntos' }));
+      expect(await points.findByText(/Se acreditaron los puntos/)).toBeTruthy();
+      await waitFor(() => expect(window.location.search).toBe(''));
     });
 
-    async function subscribeYearly() {
+    it('un pago rechazado en Mercado Pago no acredita e informa el motivo', async () => {
+      paymentResponse = () => payment('points', 'failed', 'cc_rejected_other_reason');
+      window.history.replaceState(null, '', '/?payment=pay1');
+      renderSettings();
+
+      const points = within(screen.getByRole('region', { name: 'Puntos' }));
+      expect(await points.findByText(/No se acreditaron puntos: el pago fue rechazado/)).toBeTruthy();
+    });
+
+    it('mientras Mercado Pago no confirma, avisa que espera', async () => {
+      paymentResponse = () => payment('points', 'pending');
+      window.history.replaceState(null, '', '/?payment=pay1');
+      renderSettings();
+
+      const points = within(screen.getByRole('region', { name: 'Puntos' }));
+      expect(await points.findByText(/Esperando que Mercado Pago confirme el pago/)).toBeTruthy();
+      expect(window.location.search).toBe('?payment=pay1');
+    });
+
+    it('se suscribe al plan anual en Mercado Pago con el mail de la cuenta e Idempotency-Key', async () => {
       renderSettings();
       fireEvent.click(screen.getByRole('button', { name: 'Factura' }));
       const premium = within(screen.getByRole('region', { name: 'Discordia Premium' }));
       fireEvent.click(await premium.findByRole('radio', { name: 'anual' }));
-      fireEvent.change(premium.getByLabelText('número de tarjeta'), { target: { value: '4242 4242 4242 4242' } });
+      fireEvent.change(premium.getByLabelText('mail de tu cuenta de Mercado Pago'), { target: { value: 'comprador@test.com' } });
       fireEvent.click(await premium.findByRole('button', { name: /Suscribirme · .*99,99 por año/ }));
-      return premium;
-    }
 
-    it('se suscribe al plan anual con Idempotency-Key y muestra la suscripción activa', async () => {
-      const premium = await subscribeYearly();
-
-      expect(await premium.findByText(/Premium activo hasta el/)).toBeTruthy();
-      expect(await premium.findByText('suscripción activa/')).toBeTruthy();
+      await waitFor(() => expect(goToCheckout).toHaveBeenCalledWith('https://mp/subscribe'));
       const [, init] = fetchMock.mock.calls.find(([url, req]) => String(url).includes('/premium/subscription') && req?.method === 'POST')!;
       expect(new Headers(init?.headers).get('Idempotency-Key')).toBeTruthy();
-      expect(JSON.parse(String(init?.body))).toEqual({ plan: 'yearly', card_number: '4242 4242 4242 4242' });
+      expect(JSON.parse(String(init?.body))).toEqual({ plan: 'yearly', payer_email: 'comprador@test.com' });
     });
 
-    it('una tarjeta rechazada no activa Premium e informa el motivo', async () => {
-      subscribeResponse = () =>
-        json({ type: 'about:blank', title: 'Payment Required', status: 402, code: 'payment_declined', reason: 'card_declined' }, 402);
+    it('al volver de autorizar la suscripción muestra Premium activo', async () => {
+      paymentResponse = () => {
+        subscription = sub('active');
+        return payment('premium', 'completed');
+      };
+      window.history.replaceState(null, '', '/?payment=pay1');
+      renderSettings();
 
-      const premium = await subscribeYearly();
-
-      expect(await premium.findByText(/No se activó Premium: la tarjeta fue rechazada/)).toBeTruthy();
-      expect(premium.queryByText('suscripción activa/')).toBeNull();
+      const premium = within(screen.getByRole('region', { name: 'Discordia Premium' }));
+      expect(await premium.findByText(/Premium activo/)).toBeTruthy();
+      expect(await premium.findByText('suscripción activa/')).toBeTruthy();
+      expect(within(screen.getByRole('region', { name: 'Puntos' })).queryByText(/Se acreditaron/)).toBeNull();
     });
 
     it('cancelar pide confirmación y Premium sigue hasta el fin del período', async () => {

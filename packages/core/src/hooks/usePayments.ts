@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/session';
 import { getServerEmojis } from '../api/emojis';
@@ -11,6 +11,7 @@ import {
   cancelPremium,
   getMyBoosts,
   getMySubscription,
+  getPayment,
   getPointPackages,
   getPremiumPlans,
   getServerBoostInfo,
@@ -74,18 +75,40 @@ export function useWalletQuery(limit = 20) {
   });
 }
 
-/** Comprar un paquete (Comprar puntos, CA 1 y CA 2). Al acreditarse, refresca el saldo y el historial. */
+/**
+ * Comprar un paquete (Comprar puntos, CA 1 y CA 2): devuelve el checkout de Mercado Pago. Los puntos se acreditan
+ * cuando MP confirma el pago: usePaymentStatus lo sigue y refresca el saldo.
+ */
 export function usePurchasePoints() {
-  const queryClient = useQueryClient();
   const keys = useIdempotencyKeys();
   return useMutation({
-    mutationFn: (input: { packageId: string; cardNumber: string }) =>
-      purchasePoints(input, keys.keyFor(`${input.packageId}:${input.cardNumber.replace(/\D/g, '')}`)),
-    onSettled: (_data, error) => {
-      keys.settle(error);
-      queryClient.invalidateQueries({ queryKey: walletQueryKey });
-    },
+    mutationFn: (input: { packageId: string }) => purchasePoints(input, keys.keyFor(`points:${input.packageId}`)),
+    onSettled: (_data, error) => keys.settle(error),
   });
+}
+
+export const paymentQueryKey = (paymentId: string) => ['payments', paymentId] as const;
+
+/**
+ * Sigue un pago de Mercado Pago (al volver del checkout) cada 2 s hasta que deje de estar `pending`. Al cerrarse,
+ * refresca el saldo y Premium. `paymentId` null: no consulta.
+ */
+export function usePaymentStatus(paymentId: string | null) {
+  const status = useSession((s) => s.status);
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: paymentQueryKey(paymentId ?? ''),
+    queryFn: () => getPayment(paymentId as string),
+    enabled: status === 'authenticated' && !!paymentId,
+    refetchInterval: (q) => (q.state.data?.status === 'pending' ? 2000 : false),
+  });
+  const settled = query.data && query.data.status !== 'pending';
+  useEffect(() => {
+    if (!settled) return;
+    queryClient.invalidateQueries({ queryKey: walletQueryKey });
+    queryClient.invalidateQueries({ queryKey: ['premium'] });
+  }, [settled, queryClient]);
+  return query;
 }
 
 // ── Premium ──
@@ -121,17 +144,13 @@ export function useUserPremiumQuery(userId: string | null | undefined) {
   });
 }
 
-/** Suscribirse a Premium. Al terminar (bien o mal), refresca mi suscripción y mi insignia. */
+/** Suscribirse a Premium: devuelve el checkout de Mercado Pago. Premium se activa cuando MP lo confirma. */
 export function useSubscribePremium() {
-  const queryClient = useQueryClient();
   const keys = useIdempotencyKeys();
   return useMutation({
-    mutationFn: (input: { plan: PremiumPlanId; cardNumber: string }) =>
-      subscribePremium(input, keys.keyFor(`${input.plan}:${input.cardNumber.replace(/\D/g, '')}`)),
-    onSettled: (_data, error) => {
-      keys.settle(error);
-      queryClient.invalidateQueries({ queryKey: ['premium'] });
-    },
+    mutationFn: (input: { plan: PremiumPlanId; payerEmail: string }) =>
+      subscribePremium(input, keys.keyFor(`premium:${input.plan}:${input.payerEmail}`)),
+    onSettled: (_data, error) => keys.settle(error),
   });
 }
 

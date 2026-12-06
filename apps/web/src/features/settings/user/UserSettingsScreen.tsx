@@ -11,6 +11,7 @@ import { PremiumCell } from './PremiumCell';
 import { CHAT_FONT_SIZE_MAX, CHAT_FONT_SIZE_MIN, usePreferences, type MessageMode } from '../../../app/preferences';
 import { useDesktopNotificationsToggle } from '../../notifications/useAppNotificationAlerts';
 import { canChooseAudioOutput, selectedDevice, useAudioDevices, useMicrophoneTest, type AudioDevice } from '../../voice/audioDevices';
+import { checkoutReturnId } from './checkoutReturn';
 import styles from './UserSettingsScreen.module.css';
 
 type Section = 'account' | 'notifications' | 'voice' | 'billing' | 'experience';
@@ -38,7 +39,8 @@ const STATUS_OPTIONS: { value: Status; label: string }[] = [
  */
 export function UserSettingsScreen(props: UserSettingsProps) {
   const s = useUserSettingsState(props);
-  const [section, setSection] = useState<Section>('account');
+  // Al volver de Mercado Pago (?payment=) abre en FACTURA, donde se muestra el resultado del pago
+  const [section, setSection] = useState<Section>(() => (checkoutReturnId() ? 'billing' : 'account'));
   const user = s.baseUser;
 
   return (
