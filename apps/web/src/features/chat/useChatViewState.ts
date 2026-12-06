@@ -21,9 +21,10 @@ import {
   isPinnableMessage,
   mayContainEmojiShortcode,
   rememberCustomEmojis,
-  suggestCustomEmojis,
+  useEmojiSuggestions,
   toggleReactionLocally,
   type CustomReactionEmoji,
+  type EmojiSuggestion,
   validateAttachmentFile,
   uploadAttachment,
   type PickedMention,
@@ -76,6 +77,8 @@ export function mentionLabel(user: User): string {
 
 const MAX_USER_CANDIDATES = 5;
 const MAX_ROLE_CANDIDATES = 3;
+
+const NO_CUSTOM_EMOJIS: CustomReactionEmoji[] = [];
 
 // Emojis de cada servidor ya pedidos, por unos segundos: el autocompletado los usa en cada tecla
 const EMOJI_CACHE_MS = 30_000;
@@ -231,7 +234,8 @@ export function useChatViewState({
   // Emojis personalizados elegidos del selector: se ven como :nombre: y se envían como token
   const [pickedEmojis, setPickedEmojis] = useState<CustomReactionEmoji[]>([]);
 
-  // Autocompletado de :emoji: (como el de @). Solo en canales: en un DM no hay emojis del servidor
+  // Autocompletado de :emoji: (como el de @). Los Unicode en todos lados; los personalizados solo en canales (un DM
+  // no tiene servidor)
   const emojiServerId = channel?.serverId ?? null;
   const [emojiQuery, setEmojiQuery] = useState<{ query: string; start: number } | null>(null);
   const [activeEmojiIndex, setActiveEmojiIndex] = useState(0);
@@ -258,9 +262,9 @@ export function useChatViewState({
     };
   }, [emojiQueryActive, emojiServerId]);
 
-  const emojiCandidates = useMemo<CustomReactionEmoji[]>(
-    () => (emojiQuery ? suggestCustomEmojis(serverEmojiList, emojiQuery.query) : []),
-    [emojiQuery, serverEmojiList]
+  const emojiCandidates: EmojiSuggestion[] = useEmojiSuggestions(
+    emojiServerId ? serverEmojiList : NO_CUSTOM_EMOJIS,
+    emojiQuery?.query ?? null
   );
 
   // Los :nombre: escritos a mano (o heredados de una edición) se pasan a token con los emojis del servidor. Solo se
@@ -312,7 +316,7 @@ export function useChatViewState({
     const textBeforeCursor = val.slice(0, cursorPos);
     const atIndex = textBeforeCursor.lastIndexOf('@');
 
-    const emojiAt = emojiServerId ? emojiQueryAt(val, cursorPos) : null;
+    const emojiAt = emojiQueryAt(val, cursorPos);
     if (emojiAt?.query !== emojiQuery?.query) setActiveEmojiIndex(0);
     setEmojiQuery(emojiAt);
 
@@ -327,14 +331,18 @@ export function useChatViewState({
     }
   };
 
-  // Elegir una sugerencia: queda como :nombre: (se pasa a token al enviar)
-  const handleSelectEmoji = (emoji: CustomReactionEmoji) => {
+  // Elegir una sugerencia: un Unicode queda como el carácter; uno personalizado como :nombre: (se pasa a token al enviar)
+  const handleSelectEmoji = (suggestion: EmojiSuggestion) => {
     if (!emojiQuery) return;
-    rememberCustomEmojis([emoji]);
     const before = inputText.slice(0, emojiQuery.start);
     const after = inputText.slice(emojiQuery.start + emojiQuery.query.length + 1);
-    setInputText(`${before}${customEmojiLabel(emoji)} ${after.replace(/^ /, '')}`);
-    setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    if (suggestion.kind === 'custom') {
+      const emoji = suggestion.emoji;
+      rememberCustomEmojis([emoji]);
+      setPickedEmojis((prev) => (prev.some((e) => e.id === emoji.id) ? prev : [...prev, emoji]));
+    }
+    const inserted = suggestion.kind === 'custom' ? customEmojiLabel(suggestion.emoji) : suggestion.emoji.unicode;
+    setInputText(`${before}${inserted} ${after.replace(/^ /, '')}`);
     setEmojiQuery(null);
     composerInputRef.current?.focus();
   };

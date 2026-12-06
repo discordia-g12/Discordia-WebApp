@@ -6,15 +6,18 @@ import {
   emojiQueryAt,
   encodeCustomEmojis,
   rememberCustomEmojis,
-  suggestCustomEmojis,
+  useEmojiSuggestions,
   useUsableServerEmojis,
   type CustomReactionEmoji,
+  type EmojiSuggestion,
 } from '@discordia/core'
 import { makeStyles, useTheme } from '../../theme'
 import { Text, noWebOutline } from '../../ui'
 import ReplyQuote from './ReplyQuote'
 import ServerEmojiPickerModal from './ServerEmojiPickerModal'
 import { remoteImage } from '../../utils/remoteImage'
+
+const NO_CUSTOM_EMOJIS: CustomReactionEmoji[] = []
 
 export interface PendingAttachment {
   uri: string
@@ -76,12 +79,10 @@ export default function Composer({
     [picked, usable],
   )
   const shown = customEmojisToText(value)
-  // El `:consulta` que se está escribiendo al final del texto (en el celu casi siempre se escribe al final)
-  const emojiAt = serverId ? emojiQueryAt(shown, shown.length) : null
-  const suggestions = useMemo(
-    () => (emojiAt ? suggestCustomEmojis(known, emojiAt.query) : []),
-    [emojiAt?.query, known], // eslint-disable-line react-hooks/exhaustive-deps
-  )
+  // El `:consulta` que se está escribiendo al final del texto (en el celu casi siempre se escribe al final). Los
+  // Unicode se sugieren en todos lados; los personalizados, solo en un canal de servidor
+  const emojiAt = emojiQueryAt(shown, shown.length)
+  const suggestions = useEmojiSuggestions(serverId ? known : NO_CUSTOM_EMOJIS, emojiAt?.query ?? null)
 
   const handleChangeText = (text: string) => onChangeText(encodeCustomEmojis(text, known))
   const handlePickEmoji = (emoji: CustomReactionEmoji) => {
@@ -91,12 +92,18 @@ export default function Composer({
     onChangeText(encodeCustomEmojis(`${shown}${label} `, [...known, emoji]))
     setPickerOpen(false)
   }
-  // Elegir una sugerencia reemplaza el `:consulta` por `:nombre: `
-  const handlePickSuggestion = (emoji: CustomReactionEmoji) => {
+  // Elegir una sugerencia reemplaza el `:consulta` por `:nombre: ` (personalizado) o por el carácter (Unicode)
+  const handlePickSuggestion = (suggestion: EmojiSuggestion) => {
     if (!emojiAt) return
+    const before = shown.slice(0, emojiAt.start)
+    if (suggestion.kind === 'unicode') {
+      onChangeText(encodeCustomEmojis(`${before}${suggestion.emoji.unicode} `, known))
+      return
+    }
+    const emoji = suggestion.emoji
     rememberCustomEmojis([emoji])
     setPicked(prev => (prev.some(e => e.id === emoji.id) ? prev : [...prev, emoji]))
-    onChangeText(encodeCustomEmojis(`${shown.slice(0, emojiAt.start)}${customEmojiLabel(emoji)} `, [...known, emoji]))
+    onChangeText(encodeCustomEmojis(`${before}${customEmojiLabel(emoji)} `, [...known, emoji]))
   }
 
   // En lugar de la barra, solo el aviso. Vuelve cuando el chat avisa que puede escribir (vence o se levanta el mute)
@@ -130,18 +137,33 @@ export default function Composer({
           contentContainerStyle={styles.suggestionsContent}
           accessibilityLabel="Emojis que coinciden"
         >
-          {suggestions.map(emoji => (
+          {suggestions.map(suggestion => (
             <Pressable
-              key={emoji.id}
+              key={suggestion.key}
               style={styles.suggestion}
-              onPress={() => handlePickSuggestion(emoji)}
+              onPress={() => handlePickSuggestion(suggestion)}
               accessibilityRole="button"
-              accessibilityLabel={`:${emoji.name}:`}
+              accessibilityLabel={suggestion.kind === 'custom' ? `:${suggestion.emoji.name}:` : suggestion.emoji.label}
             >
-              <Image source={remoteImage(emoji.imageUrl)} style={styles.suggestionImage} accessibilityIgnoresInvertColors />
-              <Text variant="meta" bold>
-                :{emoji.name}:
-              </Text>
+              {suggestion.kind === 'custom' ? (
+                <>
+                  <Image
+                    source={remoteImage(suggestion.emoji.imageUrl)}
+                    style={styles.suggestionImage}
+                    accessibilityIgnoresInvertColors
+                  />
+                  <Text variant="meta" bold>
+                    :{suggestion.emoji.name}:
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.suggestionUnicode}>{suggestion.emoji.unicode}</Text>
+                  <Text variant="meta" bold>
+                    {suggestion.emoji.label}
+                  </Text>
+                </>
+              )}
             </Pressable>
           ))}
         </ScrollView>
@@ -255,6 +277,8 @@ const useStyles = makeStyles(t => ({
   suggestionsContent: { alignItems: 'center', paddingHorizontal: t.space[2] },
   suggestion: { flexDirection: 'row', alignItems: 'center', paddingVertical: t.space[2], paddingHorizontal: t.space[2] },
   suggestionImage: { width: 22, height: 22, marginRight: t.space[1] },
+  // Del tamaño de la imagen de uno personalizado
+  suggestionUnicode: { fontSize: 18, lineHeight: 22, marginRight: t.space[1] },
   attachmentName: {
     flex: 1,
     marginRight: t.space[2],

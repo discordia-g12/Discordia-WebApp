@@ -1326,7 +1326,7 @@ function Composer({
       {chat.mentionCandidates.length > 0 && (
         <div
           id="mention-candidates"
-          className={styles.composerPopover}
+          className={`${styles.popover} ${styles.composerPopover}`}
           role="listbox"
           aria-label={`Menciones que coinciden con @${chat.mentionQuery}`}
         >
@@ -1360,24 +1360,35 @@ function Composer({
       {chat.emojiCandidates.length > 0 && (
         <div
           id="emoji-candidates"
-          className={styles.composerPopover}
+          className={`${styles.popover} ${styles.composerPopover}`}
           role="listbox"
           aria-label={`Emojis que coinciden con :${chat.emojiQuery?.query}`}
         >
           <p className={styles.popoverTitle}>Emojis :{chat.emojiQuery?.query} /</p>
-          {chat.emojiCandidates.map((emoji, index) => (
+          {chat.emojiCandidates.map((suggestion, index) => (
             <button
-              key={emoji.id}
+              key={suggestion.key}
               id={`emoji-${index}`}
               type="button"
               role="option"
               aria-selected={index === chat.activeEmojiIndex}
               className={styles.mentionOption}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => chat.handleSelectEmoji(emoji)}
+              onClick={() => chat.handleSelectEmoji(suggestion)}
             >
-              <img src={emoji.imageUrl} alt="" className={styles.emojiSuggestion} />
-              <strong>:{emoji.name}:</strong>
+              {suggestion.kind === 'custom' ? (
+                <>
+                  <img src={suggestion.emoji.imageUrl} alt="" className={styles.emojiSuggestion} />
+                  <strong>:{suggestion.emoji.name}:</strong>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className={styles.emojiSuggestion}>
+                    {suggestion.emoji.unicode}
+                  </span>
+                  <strong>{suggestion.emoji.label}</strong>
+                </>
+              )}
             </button>
           ))}
         </div>

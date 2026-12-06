@@ -242,6 +242,28 @@ describe('ChatView con emojis personalizados', () => {
     await waitFor(() => expect(onEditMessage).toHaveBeenCalledWith('m1', `golazo <:pelota:${ID}> !!`));
   });
 
+  it('sugiere emojis Unicode por nombre en español; Enter inserta el carácter', async () => {
+    const onSendMessage = vi.fn();
+    render(<ChatView channel={channel} messages={[]} users={users} currentUserId="me" onSendMessage={onSendMessage} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a general') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'qué :fueg', selectionStart: 9 } });
+    expect(await screen.findByRole('option', { name: /^fuego$/ })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('qué 🔥 ');
+  });
+
+  it('en un DM sugiere los Unicode pero no los del servidor', async () => {
+    const dm = { id: 'dm-1', name: 'dm', type: 'text' } as Channel;
+    render(<ChatView channel={dm} messages={[]} users={users} currentUserId="me" onSendMessage={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText('Enviar mensaje a dm') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: ':pel', selectionStart: 4 } });
+    const list = await screen.findByRole('listbox', { name: /Emojis que coinciden/ });
+    expect(within(list).queryByRole('option', { name: /:pelota:/ })).toBeNull();
+    expect(within(list).getAllByRole('option').length).toBeGreaterThan(0);
+  });
+
   it('en un DM (sin servidor) el selector del compositor no ofrece emojis del servidor', () => {
     const dm = { id: 'dm-1', name: 'dm', type: 'text' } as Channel;
     render(<ChatView channel={dm} messages={[]} users={users} currentUserId="me" onSendMessage={vi.fn()} />);
