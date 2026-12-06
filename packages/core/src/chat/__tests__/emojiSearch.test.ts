@@ -6,6 +6,7 @@ const unicode = toUnicodeEmojis([
   { unicode: '❤️', label: 'corazón rojo', group: 6, tags: ['amor'] },
   { unicode: '😂', label: 'cara llorando de risa', group: 0, tags: ['risa', 'lágrima'] },
   { unicode: '🎂', label: 'pastel de cumpleaños', group: 4, tags: ['fiesta'] },
+  { unicode: '🍍', label: 'piña', group: 4, tags: ['ananá'] },
   { unicode: '🏻', label: 'tono de piel claro', group: 2 },
   { unicode: '🇦', label: 'indicador regional A' },
 ]);
@@ -27,6 +28,11 @@ describe('suggestEmojis', () => {
   it('el nombre que empieza igual va antes; después una palabra que empieza igual; al final lo que solo lo contiene', () => {
     expect(shown('ca')).toEqual(['😂']);
     expect(shown('am')).toEqual(['❤️', '🔥']);
+  });
+
+  it('la ñ y las tildes se buscan sin ellas (la consulta solo admite letras sin tilde)', () => {
+    expect(shown('pina')).toEqual(['🍍']);
+    expect(shown('anana')).toEqual(['🍍']);
   });
 
   it('_ vale como espacio', () => {

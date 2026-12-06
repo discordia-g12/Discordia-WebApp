@@ -31,9 +31,19 @@ interface CompactEmoji {
 // Grupo 2 de emojibase: tonos de piel y otros componentes sueltos, que no se usan solos
 const COMPONENT_GROUP = 2;
 
+// Mapa explícito en vez de normalize('NFD') + \p{M}: así no depende de lo que traiga el motor JS (Hermes en mobile).
+// La ñ también, porque la consulta solo admite [A-Za-z0-9_] (emojiQueryAt): "pina" encuentra "piña"
+const PLAIN: Record<string, string> = {
+  á: 'a', à: 'a', â: 'a', ä: 'a', é: 'e', è: 'e', ê: 'e', ë: 'e', í: 'i', ì: 'i', î: 'i', ï: 'i',
+  ó: 'o', ò: 'o', ô: 'o', ö: 'o', ú: 'u', ù: 'u', û: 'u', ü: 'u', ñ: 'n', ç: 'c',
+};
+
 /** Sin tildes y en minúscula: "corazon" encuentra "corazón". Los `_` de la consulta valen como espacios. */
 export function normalizeEmojiTerm(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/_/g, ' ');
+  return text
+    .toLowerCase()
+    .replace(/[áàâäéèêëíìîïóòôöúùûüñç]/g, (c) => PLAIN[c])
+    .replace(/_/g, ' ');
 }
 
 export function toUnicodeEmojis(data: ReadonlyArray<CompactEmoji>): UnicodeEmoji[] {
