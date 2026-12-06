@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Maximize2, MicOff, Minimize2, MonitorUp, Shapes } from 'lucide-react';
+import { Maximize2, MicOff, Minimize2, MonitorUp } from 'lucide-react';
 import { transitions } from '../../ui';
 import type { VoiceParticipant } from '../channels/ChannelSidebar';
 import { VoiceParticipantMenu } from './VoiceParticipantMenu';
@@ -57,8 +57,7 @@ function initials(name: string): string {
 
 /**
  * Canal de voz del rediseño (PDF, pág. 10): un mosaico a sangre separado por líneas finas, una ficha por
- * participante (su foto llenando la ficha, o sus iniciales), y una última con "Invitar a la llamada +" y
- * "Elegir actividad". Las fichas se reacomodan animadas cuando alguien entra o sale; a quien habla le
+ * participante (su foto llenando la ficha, o sus iniciales), y una última con "Invitar a la llamada +". Las fichas se reacomodan animadas cuando alguien entra o sale; a quien habla le
  * pulsa el borde. Los controles de la llamada están en la barra lateral (VoiceControls) y en la barra
  * de usuario.
  */
@@ -220,10 +219,6 @@ export function VoiceView({
             <div className={styles.invite}>
               <button type="button" className={styles.inviteAction} onClick={onInvite} disabled={!onInvite}>
                 Invitar a la llamada <strong aria-hidden="true">+</strong>
-              </button>
-              <button type="button" className={styles.inviteAction} disabled title="Las actividades todavía no están disponibles">
-                Elegir actividad <Shapes size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className={styles.soon}>próximamente</span>
               </button>
             </div>
           </motion.li>

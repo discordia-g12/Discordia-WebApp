@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { imageFileError } from '@discordia/core';
+import { imageBlobContentError, imageFileError } from '@discordia/core';
 import { User, Status } from '../../../types';
 import { ProfileMode } from './shared';
 
@@ -34,7 +34,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
   const [bio, setBio] = useState(baseUser.bio || '');
   const [status, setStatus] = useState<Status>(baseUser.status || 'online');
   const [customStatus, setCustomStatus] = useState(baseUser.customStatus || '');
-  const [bannerColor, setBannerColor] = useState(baseUser.bannerColor || '#5865f2');
 
   // Avatar: el guardado viene del usuario; el elegido se sube recién al guardar y mientras tanto se
   // muestra su vista previa local
@@ -54,13 +53,14 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
   };
 
   // Avatar file upload handler
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // Permite volver a elegir el mismo archivo después de restablecer
     e.target.value = '';
     if (!file) return;
 
-    const error = imageFileError(file);
+    // Primero lo barato (tipo declarado y tamaño), después el contenido real: un archivo renombrado a .png no pasa
+    const error = imageFileError(file) ?? (await imageBlobContentError(file));
     if (error) {
       setAvatarError(error);
       return;
@@ -85,7 +85,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
     setBio(baseUser.bio || '');
     setStatus(baseUser.status || 'online');
     setCustomStatus(baseUser.customStatus || '');
-    setBannerColor(baseUser.bannerColor || '#5865f2');
     clearNewAvatar();
     setMode('view');
   };
@@ -101,7 +100,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
       bio: bio.trim(),
       status,
       customStatus: customStatus.trim(),
-      bannerColor,
     };
 
     const result = await (avatarFile ? onSave?.(updated, avatarFile) : onSave?.(updated));
@@ -134,8 +132,6 @@ export function useOwnProfileState(props: OwnProfileViewProps) {
     setStatus,
     customStatus,
     setCustomStatus,
-    bannerColor,
-    setBannerColor,
     avatarUrl,
     avatarFile,
     avatarError,

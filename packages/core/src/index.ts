@@ -31,6 +31,7 @@ export * from './api/push';
 export * from './notifications/display';
 export * from './notifications/preferences';
 export * from './api/attachments';
+export * from './api/fileSignature';
 export * from './api/readStates';
 export * from './api/voice';
 export * from './api/twoFactor';

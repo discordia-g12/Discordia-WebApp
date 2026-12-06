@@ -97,6 +97,8 @@ export interface ChatViewProps {
   pinnedMessages?: Message[];
   /** Si el usuario puede fijar en esta conversación (canPinMessages de core). Por defecto sí. */
   canPinMessages?: boolean;
+  /** Tamaño máximo de un adjunto (attachmentLimitFor de core, según el servidor). Por defecto 10 MB. */
+  attachmentMaxBytes?: number;
   /**
    * Carga páginas anteriores hasta tener el mensaje (loadUntil de useChannelMessagesQuery), para ir a un
    * fijado que no está cargado. Sin esto solo se puede ir a los cargados.

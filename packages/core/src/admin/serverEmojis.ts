@@ -10,6 +10,7 @@ import {
   EMOJI_NAME_MIN_LENGTH,
 } from '../api/emojis';
 import { ApiError } from '../api/errors';
+import { emojiContentError } from '../api/fileSignature';
 import type { UploadableFile } from '../api/images';
 import type { ServerEmoji } from '../types';
 
@@ -21,6 +22,11 @@ export interface EmojiCandidate {
   size: number;
   /** URL local para la vista previa (object URL en la web, uri en mobile). */
   previewUri?: string;
+  /**
+   * Los primeros bytes del archivo (readFileHead en la web, readUriHead en mobile), para revisar que el contenido
+   * sea de verdad PNG, WebP o GIF y no solo la extensión. Sin esto se revisa solo el tipo declarado.
+   */
+  head?: Uint8Array;
 }
 
 /**
@@ -53,7 +59,7 @@ export function useServerEmojisAdmin(serverId: string) {
    * Devuelve false si no sirve.
    */
   const chooseImage = (picked: EmojiCandidate, { suggestName = true }: { suggestName?: boolean } = {}): boolean => {
-    const problem = emojiFileError(picked);
+    const problem = emojiFileError(picked) ?? (picked.head ? emojiContentError(picked.head) : null);
     if (problem) {
       setError(problem);
       return false;

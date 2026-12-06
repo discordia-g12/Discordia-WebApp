@@ -2,11 +2,21 @@ import { api, getClientConfig } from './client';
 import { appendFile, UploadableFile } from './images';
 import type { MessageAttachment } from '../types';
 
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+/** Servidores con nivel 2 de mejoras o más: adjuntos de hasta 25 MB (igual que Chat-Engine). */
+export const BOOSTED_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+export const BOOSTED_ATTACHMENT_LEVEL = 2;
+/** Autor con Premium: adjuntos propios de hasta 50 MB, en cualquier canal o DM (igual que Chat-Engine). */
+export const PREMIUM_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
+
 /**
- * El máximo que acepta Chat (50 MB, con Premium). El límite de cada envío depende del servidor (boost) y de si el
- * autor tiene Premium: lo aplica Chat y responde 413 con el límite que corresponde, que se muestra como error.
+ * Límite de un adjunto: el mayor entre el del servidor (nivel de mejoras; los DMs no tienen servidor) y el del
+ * autor (Premium). Chat-Engine aplica el mismo y responde 413 si no coincide.
  */
-export const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
+export function attachmentLimitFor(boostLevel = 0, premium = false): number {
+  if (premium) return PREMIUM_ATTACHMENT_MAX_BYTES;
+  return boostLevel >= BOOSTED_ATTACHMENT_LEVEL ? BOOSTED_ATTACHMENT_MAX_BYTES : ATTACHMENT_MAX_BYTES;
+}
 
 export const ATTACHMENT_ALLOWED_EXTENSIONS = [
   '.jpg',
@@ -62,24 +72,31 @@ export function formatAttachmentSize(bytes?: number | string): string {
 }
 
 /**
- * Valida formato y tamaño del archivo antes de subirlo.
+ * Valida formato y tamaño del archivo antes de subirlo, con las mismas reglas que Chat-Engine: la extensión
+ * tiene que ser una de las permitidas y, si el archivo trae tipo, también el tipo. `maxBytes` es el límite del
+ * servidor del canal y del autor (attachmentLimitFor); por defecto, 10 MB. El contenido real se revisa aparte
+ * (attachmentContentError), porque leerlo es asincrónico.
  * Devuelve el mensaje de error o null si es válido.
  */
-export function validateAttachmentFile(file: {
-  name?: string;
-  type?: string;
-  size?: number;
-}): string | null {
-  if (file.size !== undefined && file.size > ATTACHMENT_MAX_BYTES) {
-    return 'El archivo supera el tamaño máximo permitido de 50 MB.';
+export function validateAttachmentFile(
+  file: {
+    name?: string;
+    type?: string;
+    size?: number;
+  },
+  maxBytes: number = ATTACHMENT_MAX_BYTES
+): string | null {
+  if (file.size !== undefined && file.size > maxBytes) {
+    return `El archivo supera el tamaño máximo permitido de ${Math.round(maxBytes / (1024 * 1024))} MB.`;
   }
 
   const name = file.name || '';
   const ext = name.includes('.') ? name.substring(name.lastIndexOf('.')).toLowerCase() : '';
   const isExtAllowed = ATTACHMENT_ALLOWED_EXTENSIONS.includes(ext);
-  const isMimeAllowed = file.type ? ATTACHMENT_ALLOWED_MIME_TYPES.includes(file.type.toLowerCase()) : false;
+  // Sin tipo (algunos sistemas no lo dan para .zip) decide la extensión; el contenido se revisa después
+  const isMimeAllowed = !file.type || ATTACHMENT_ALLOWED_MIME_TYPES.includes(file.type.toLowerCase());
 
-  if (!isExtAllowed && !isMimeAllowed) {
+  if (!isExtAllowed || !isMimeAllowed) {
     return 'Formato de archivo no permitido. Usá imágenes (JPG, PNG, WebP, GIF) o documentos (PDF, TXT, ZIP).';
   }
 

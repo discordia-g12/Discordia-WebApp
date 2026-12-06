@@ -26,6 +26,7 @@ import {
   useDeleteCategoryMutation,
   useDeleteChannelMutation,
   useServerBoostQuery,
+  readFileHead,
 } from '@discordia/core';
 import type { MemberActions, OverrideState, ServerEmoji } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
@@ -54,7 +55,7 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'members', label: 'Miembros', items: ['Asignar roles', 'Silenciar', 'Expulsar', 'Banear'] },
   { id: 'bans', label: 'Baneos', items: ['Usuarios baneados', 'Revocar'] },
   { id: 'channels', label: 'Canales', items: ['Crear canal', 'Canales por categoría'] },
-  { id: 'moderation', label: 'Moderación', items: ['Filtros', 'Palabras bloqueadas', 'Registro de auditoría'] },
+  { id: 'moderation', label: 'Moderación', items: ['Palabras bloqueadas', 'Registro de auditoría'] },
   { id: 'notifications', label: 'Notificación', items: ['Frecuencia', 'Silenciar servidor'] },
   { id: 'emojis', label: 'Emojis', items: ['Emojis del servidor'] },
   { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas', 'Invitación personalizada'] },
@@ -72,8 +73,7 @@ export interface ServerSettingsScreenProps extends ServerSettingsProps {
  * Ajustes del servidor del rediseño, sobre SettingsScreen (mismo esqueleto que los de usuario,
  * sección 3 de docs/TODO-REDISENO.md). Roles, miembros (con expulsar y silenciar), baneos y canales van
  * contra el backend (hooks de core), igual que la identidad del servidor (ícono, banner, nombre y descripción).
- * Lo que el backend todavía no guarda (moderación) se muestra deshabilitado
- * con "próximamente". RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
+ * RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
  */
 export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, ...props }: ServerSettingsScreenProps) {
   const s = useServerSettingsState(props);
@@ -1082,21 +1082,8 @@ function ChannelsSection({ server }: { server: Server }) {
 // ==========================================
 
 function ModerationSection({ s }: { s: ServerSettingsState }) {
-  const filters = [
-    { title: 'Filtro de contenido explícito', description: 'Revisa las imágenes de todos los miembros.', checked: s.explicitFilter, set: s.setExplicitFilter },
-    { title: 'Filtro de spam', description: 'Frena mensajes repetidos y enlaces sospechosos.', checked: s.spamFilter, set: s.setSpamFilter },
-    { title: 'Email verificado', description: 'Para escribir hay que tener el email verificado.', checked: s.requireEmail, set: s.setRequireEmail },
-    { title: 'Dos factores para moderar', description: 'Quien modera necesita tener activados los dos factores.', checked: s.require2FA, set: s.setRequire2FA },
-  ];
   return (
     <>
-      <SettingsCell title="Filtros" soon>
-        {filters.map((f) => (
-          <SettingsRow key={f.title} title={f.title} description={f.description}>
-            <Switch label={f.title} checked={f.checked} onChange={f.set} />
-          </SettingsRow>
-        ))}
-      </SettingsCell>
       <BannedWordsCell serverId={s.serverState.id} />
       <SettingsCell title="Registro de auditoría" wide>
         <AuditLogViewer serverId={s.serverState.id} />
@@ -1243,12 +1230,14 @@ function EmojisSection({ serverId }: { serverId: string }) {
     };
   }, [previewUri]);
 
-  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // Permite volver a elegir el mismo archivo
     event.target.value = '';
     if (!file) return;
-    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file) });
+    // Los primeros bytes, para revisar que sea de verdad PNG, WebP o GIF. Si no se pueden leer, revisa el backend
+    const head = await readFileHead(file).catch(() => undefined);
+    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file), head });
   };
 
   const counter = e.emojisQuery.isSuccess ? ` — ${e.emojis.length} / ${e.limit}` : '';

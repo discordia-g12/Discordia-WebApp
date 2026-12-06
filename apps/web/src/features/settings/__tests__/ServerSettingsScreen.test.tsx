@@ -162,7 +162,7 @@ describe('ServerSettingsScreen (rediseño)', () => {
       id: 's1', name: 'torton', owner_id: 'me', icon_url: null, banner_url: bannerUrl, created_at: '2026-01-01T00:00:00Z',
       channels: [], categories: [],
     });
-    const png = () => new File([new Uint8Array([137, 80, 78, 71])], 'banner.png', { type: 'image/png' });
+    const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'banner.png', { type: 'image/png' });
     const bannerCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/servers/s1/banner'));
     const cell = () => within(screen.getByRole('region', { name: 'Banner' }));
 
@@ -248,7 +248,7 @@ describe('ServerSettingsScreen (rediseño)', () => {
     const rawServer = (iconUrl: string | null) => ({
       id: 's1', name: 'torton', owner_id: 'me', icon_url: iconUrl, created_at: '2026-01-01T00:00:00Z', channels: [], categories: [],
     });
-    const png = () => new File([new Uint8Array([137, 80, 78, 71])], 'icono.png', { type: 'image/png' });
+    const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'icono.png', { type: 'image/png' });
     const iconCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/servers/s1/icon'));
 
     it('se sube apenas se elige, como archivo, y muestra el que devuelve la API', async () => {
@@ -304,6 +304,18 @@ describe('ServerSettingsScreen (rediseño)', () => {
       fireEvent.change(cell.getByLabelText('_cambiar ícono'), { target: { files: [new File(['GIF89a'], 'a.gif', { type: 'image/gif' })] } });
 
       expect(cell.getByRole('alert').textContent).toBe('/ Formato no permitido: usá JPEG, PNG o WebP.');
+      expect(iconCalls()).toHaveLength(0);
+    });
+
+    it('un archivo que se llama .png pero no es una imagen no se manda', async () => {
+      // Sin mejoras: el mensaje es el del ícono estático (con nivel 1 suma GIF)
+      renderSettings({ server: { ...server, boostLevel: 0 } });
+      const cell = within(screen.getByRole('region', { name: 'Ícono' }));
+      const fake = new File([new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00])], 'icono.png', { type: 'image/png' });
+
+      fireEvent.change(cell.getByLabelText('_cambiar ícono'), { target: { files: [fake] } });
+
+      expect((await cell.findByRole('alert')).textContent).toBe('/ El archivo no es una imagen JPEG, PNG o WebP.');
       expect(iconCalls()).toHaveLength(0);
     });
 

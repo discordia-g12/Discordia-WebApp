@@ -71,9 +71,11 @@ describe('OwnProfileScreen (rediseño)', () => {
   it('si no se pudo guardar, el avatar elegido queda para reintentar', async () => {
     const onSave = vi.fn().mockResolvedValue(false);
     render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={onSave} />);
-    const avatar = new File([new Uint8Array([137, 80, 78, 71])], 'yo.png', { type: 'image/png' });
+    const avatar = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'yo.png', { type: 'image/png' });
 
     fireEvent.change(screen.getByLabelText('_cambiar avatar'), { target: { files: [avatar] } });
+    // El avatar queda elegido recién después de revisar su contenido (asincrónico)
+    await screen.findByRole('button', { name: '_restablecer' });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar /' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -94,12 +96,16 @@ describe('OwnProfileScreen (rediseño)', () => {
     expect(screen.queryByRole('button', { name: '_restablecer' })).toBeNull();
   });
 
-  it('el banner todavía no se guarda: queda deshabilitado con la aclaración', () => {
-    render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={vi.fn()} />);
+  it('rechaza un archivo que se llama .png pero no es una imagen (revisa el contenido)', async () => {
+    const onSave = vi.fn();
+    render(<OwnProfileScreen currentUser={me} onBack={vi.fn()} onSave={onSave} />);
+    // Un ejecutable de Windows ("MZ") renombrado: el navegador lo declara image/png por la extensión
+    const fake = new File([new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00])], 'yo.png', { type: 'image/png' });
 
-    const banner = screen.getByRole('radiogroup', { name: 'Color del banner' });
-    expect(within(banner).getAllByRole('radio').every((r) => r.matches(':disabled'))).toBe(true);
-    expect(screen.getByText('/ El banner todavía no se guarda en el servidor.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('_cambiar avatar'), { target: { files: [fake] } });
+
+    expect((await screen.findByRole('alert')).textContent).toBe('/ El archivo no es una imagen JPEG, PNG o WebP.');
+    expect(screen.queryByRole('button', { name: '_restablecer' })).toBeNull();
   });
 
   it('se cierra con la ×', () => {

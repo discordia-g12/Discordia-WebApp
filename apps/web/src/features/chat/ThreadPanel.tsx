@@ -1,9 +1,11 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import {
+  attachmentLimitFor,
   canInChannel,
   errorMessageFor,
   isConversationId,
   useDmThreadWriteBlock,
+  useMySubscriptionQuery,
   useSendThreadReply,
   useThreadMute,
   useThreadQuery,
@@ -37,6 +39,8 @@ export function ThreadPanel({ thread }: { thread: OpenThread }) {
   const dmWriteBlock = useDmThreadWriteBlock(isDm ? channelId : null);
 
   const query = useThreadQuery(channelId, messageId);
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium: adjuntos de 50 MB
+  const premium = Boolean(useMySubscriptionQuery().data);
   const send = useSendThreadReply(channelId, messageId);
   const actions = useMessageActions(channelId);
   const mute = useThreadMute(messageId, serverId);
@@ -107,6 +111,8 @@ export function ThreadPanel({ thread }: { thread: OpenThread }) {
         canAddReactions={isDm || can('ADD_REACTIONS')}
         canPinMessages={false}
         pinnedMessages={[]}
+        // El límite de adjuntos del servidor del hilo (25 MB con nivel 2 de mejoras; en un DM, el de siempre) o 50 MB con Premium
+        attachmentMaxBytes={attachmentLimitFor(!isDm && currentServer?.id === serverId ? currentServer?.boostLevel : 0, premium)}
         writeBlock={isDm ? dmWriteBlock : writeBlock}
         onSendMessage={(content, attachment, replyToId) => {
           send(content, attachment, replyToId).catch((err) => showToast(errorMessageFor(err, SEND_ERRORS, 'No se pudo enviar la respuesta'), 'danger'));
