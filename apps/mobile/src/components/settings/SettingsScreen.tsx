@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Modal as RNModal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
+import { Animated, KeyboardAvoidingView, Modal as RNModal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import { makeStyles, useTheme } from '../../theme'
-import { Background, DisplayText, Text, duration, easing, useNativeDriver, useReducedMotion, useRise } from '../../ui'
+import { Background, DisplayText, Text, duration, easing, keyboardAvoidingBehavior, useNativeDriver, useReducedMotion, useRise } from '../../ui'
 
 export interface SettingsSection<T extends string> {
   id: T
@@ -80,41 +80,44 @@ export function SettingsScreen<T extends string>({ visible, title, identity, sec
         accessibilityLabel={title}
       >
         <Background />
-        <View style={[styles.side, { paddingTop: insets.top }]}>
-          <View style={styles.head}>
-            <View style={styles.identity}>{identity}</View>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar los ajustes">
-              <X color={colors.text} size={22} strokeWidth={1.5} />
-            </Pressable>
-          </View>
-          <ScrollView ref={menuRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.menu} accessibilityRole="tablist">
-            {sections.map(section => (
-              <View
-                key={section.id}
-                onLayout={e => {
-                  positions.current[section.id] = e.nativeEvent.layout.x
-                }}
-              >
-                <DisplayText active={section.id === active} onPress={() => onSelect(section.id)}>
-                  {section.label}
+        {/* Con el teclado abierto las celdas se achican y el campo enfocado queda a la vista */}
+        <KeyboardAvoidingView style={styles.flex} behavior={keyboardAvoidingBehavior}>
+          <View style={[styles.side, { paddingTop: insets.top }]}>
+            <View style={styles.head}>
+              <View style={styles.identity}>{identity}</View>
+              <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar los ajustes">
+                <X color={colors.text} size={22} strokeWidth={1.5} />
+              </Pressable>
+            </View>
+            <ScrollView ref={menuRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.menu} accessibilityRole="tablist">
+              {sections.map(section => (
+                <View
+                  key={section.id}
+                  onLayout={e => {
+                    positions.current[section.id] = e.nativeEvent.layout.x
+                  }}
+                >
+                  <DisplayText active={section.id === active} onPress={() => onSelect(section.id)}>
+                    {section.label}
+                  </DisplayText>
+                </View>
+              ))}
+              {actions.map(action => (
+                <DisplayText key={action.label} onPress={action.onPress}>
+                  {action.label}
                 </DisplayText>
-              </View>
-            ))}
-            {actions.map(action => (
-              <DisplayText key={action.label} onPress={action.onPress}>
-                {action.label}
-              </DisplayText>
-            ))}
+              ))}
+            </ScrollView>
+          </View>
+          <ScrollView
+            key={active}
+            contentContainerStyle={[styles.cells, { paddingBottom: insets.bottom + 48 }]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
           </ScrollView>
-        </View>
-        <ScrollView
-          key={active}
-          contentContainerStyle={[styles.cells, { paddingBottom: insets.bottom + 48 }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
-        {footer ? <View style={{ paddingBottom: insets.bottom }}>{footer}</View> : null}
+          {footer ? <View style={{ paddingBottom: insets.bottom }}>{footer}</View> : null}
+        </KeyboardAvoidingView>
       </Animated.View>
     </RNModal>
   )
@@ -210,6 +213,7 @@ export function Feedback({ children, tone = 'default' }: { children: string; ton
 
 const useStyles = makeStyles(t => ({
   screen: { flex: 1, backgroundColor: t.colors.background },
+  flex: { flex: 1 },
   side: { borderBottomWidth: t.lines.hairline, borderBottomColor: t.colors.lineStrong },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3], paddingTop: t.space[4], paddingHorizontal: t.space[4] },
   identity: { flex: 1 },
