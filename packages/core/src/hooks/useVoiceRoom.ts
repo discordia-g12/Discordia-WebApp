@@ -118,6 +118,34 @@ function videoTrackOf(participant: Participant, source: Track.Source | undefined
   return publication.track as VideoTrack;
 }
 
+/** Valores del enum TrackSource del protocolo de LiveKit: `permissions.canPublishSources` trae los numéricos. */
+const PROTOCOL_SOURCE = { camera: 1, microphone: 2, screenShare: 3 } as const;
+
+/**
+ * Lo que LiveKit deja publicar al participante local, en los términos de la app. Sin permisos informados
+ * devuelve null (se deja lo que había). Sin `canPublish` no puede publicar nada; con `canPublish` y sin lista de
+ * fuentes puede publicar todas (así lo interpreta LiveKit).
+ */
+export function toPublishPermissions(
+  permissions: { canPublish?: boolean; canPublishSources?: readonly number[] } | undefined
+): VoicePublishPermissions | null {
+  if (!permissions) return null;
+  if (!permissions.canPublish) return { canSpeak: false, canVideo: false, canScreenShare: false };
+  const sources = permissions.canPublishSources ?? [];
+  if (sources.length === 0) return PUBLISH_ALL;
+  return {
+    canSpeak: sources.includes(PROTOCOL_SOURCE.microphone),
+    canVideo: sources.includes(PROTOCOL_SOURCE.camera),
+    canScreenShare: sources.includes(PROTOCOL_SOURCE.screenShare),
+  };
+}
+
+async function unpublishCamera(room: Room, lk: LiveKitModule): Promise<void> {
+  const source = lk.Track.Source?.Camera;
+  const track = source ? room.localParticipant.getTrackPublication?.(source)?.track : undefined;
+  if (track) await room.localParticipant.unpublishTrack(track);
+}
+
 async function unpublishScreenShare(room: Room, lk: LiveKitModule): Promise<void> {
   const sources = [lk.Track.Source?.ScreenShare, lk.Track.Source?.ScreenShareAudio].filter(
     (source): source is Track.Source => Boolean(source)
@@ -328,7 +356,48 @@ export function useVoiceRoom(options: UseVoiceRoomOptions = {}) {
             screenShareOnRef.current = false;
             setIsScreenShareOn(false);
           }
+          // Igual con la cámara: LiveKit la despublica solo si le quitan el permiso durante la llamada
+          const cameraSource = lk.Track.Source?.Camera;
+          const stillOnCamera = cameraSource
+            ? Boolean(room.localParticipant.getTrackPublication?.(cameraSource)?.track)
+            : false;
+          if (cameraOnRef.current && !stillOnCamera) {
+            cameraOnRef.current = false;
+            setIsCameraOn(false);
+          }
           syncIfCurrent();
+        })
+        .on(RoomEvent.ParticipantPermissionsChanged, (_previous: unknown, participant: Participant) => {
+          // Le cambiaron los permisos con la llamada en curso (los roles o los del canal): se actualizan
+          // los botones y se apaga lo que ya no puede publicar
+          if (roomRef.current !== room || participant !== room.localParticipant) return;
+          const next = toPublishPermissions(room.localParticipant.permissions);
+          if (!next) return;
+          const before = publishRef.current;
+          publishRef.current = next;
+          setPublishPermissions(next);
+
+          // LiveKit ya despublicó esos tracks; acá se apaga el estado de la interfaz y se libera el hardware
+          if (!next.canVideo && cameraOnRef.current) {
+            cameraOnRef.current = false;
+            setIsCameraOn(false);
+          }
+          if (!next.canVideo) void unpublishCamera(room, lk).catch(() => undefined);
+          if (!next.canScreenShare && screenShareOnRef.current) {
+            screenShareOnRef.current = false;
+            setIsScreenShareOn(false);
+          }
+          if (!next.canScreenShare) void unpublishScreenShare(room, lk).catch(() => undefined);
+          if (!next.canSpeak) {
+            void room.localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+          } else if (!before.canSpeak) {
+            // Recuperó el permiso: el micrófono vuelve a como lo tenía el usuario (silenciado o no)
+            void room.localParticipant.setMicrophoneEnabled(!mutedRef.current).catch(() => {
+              mutedRef.current = true;
+              setIsMuted(true);
+            });
+          }
+          syncParticipants();
         })
         .on(RoomEvent.ConnectionStateChanged, (state: ConnectionState) => {
           if (roomRef.current === room) setConnectionState(toConnectionState(state, lk));
