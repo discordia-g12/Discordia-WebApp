@@ -35,6 +35,7 @@ export interface ApiMock {
   upsertMyProfile(payload: CreateProfileRequest): Promise<UserProfile>;
   getUsersBulk(userIds: string[]): Promise<UserProfile[]>;
   requestPasswordReset(email: string): Promise<void>;
+  changePassword?(currentPassword: string, newPassword: string): Promise<void>;
   getServers?(): Promise<Server[]>;
   createServer?(payload: CreateServerRequest): Promise<Server>;
   getTwoFactorStatus?(): Promise<TwoFactorStatusResponse>;

@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useVoiceRoom, voiceDisconnectMessage, SPEAKING_HOLD_MS } from '../useVoiceRoom';
+import { useVoiceRoom, voiceDisconnectMessage, SPEAKING_HOLD_MS, toPublishPermissions } from '../useVoiceRoom';
 import { createVoicePrefsStore, setVoicePlatform, type LiveKitModule } from '../../voice/platform';
 
 const mockJoinVoiceChannel = vi.fn();
@@ -29,6 +29,8 @@ class FakeParticipant {
 }
 
 class FakeLocalParticipant extends FakeParticipant {
+  // Lo que LiveKit informa que puede publicar (canPublishSources con el enum numérico del protocolo)
+  permissions: { canPublish: boolean; canPublishSources: number[] } | undefined;
   setMicrophoneEnabled = vi.fn(async (enabled: boolean) => {
     if (FakeRoom.micDenied) throw new Error('NotAllowedError');
     this.isMicrophoneEnabled = enabled;
@@ -117,6 +119,7 @@ const fakeLiveKit = {
     TrackUnpublished: 'trackUnpublished',
     LocalTrackPublished: 'localTrackPublished',
     LocalTrackUnpublished: 'localTrackUnpublished',
+    ParticipantPermissionsChanged: 'participantPermissionsChanged',
     ConnectionStateChanged: 'connectionStateChanged',
     Disconnected: 'disconnected',
   },
@@ -1244,6 +1247,188 @@ describe('useVoiceRoom', () => {
       });
       expect(mockJoinVoiceChannel).not.toHaveBeenCalled();
       expect(result.current.channelId).toBeNull();
+    });
+  });
+  describe('permisos que cambian con la llamada en curso', () => {
+    const CAMERA = 1;
+    const MICROPHONE = 2;
+    const SCREEN_SHARE = 3;
+    const ALL = [MICROPHONE, CAMERA, SCREEN_SHARE, 4];
+
+    const joinRoom = async () => {
+      const hook = renderHook(() => useVoiceRoom());
+      await act(async () => {
+        await hook.result.current.join('chan-1');
+      });
+      return { ...hook, room: FakeRoom.instances[0] };
+    };
+
+    /** Lo que pasa en LiveKit cuando el backend cambia los permisos: se actualizan y avisa la sala. */
+    const changePermissions = (
+      room: FakeRoom,
+      permissions: { canPublish: boolean; canPublishSources: number[] },
+      unpublish?: 'camera' | 'screen'
+    ) => {
+      act(() => {
+        room.localParticipant.permissions = permissions;
+        if (unpublish === 'camera') room.localParticipant.cameraPublication = undefined;
+        if (unpublish === 'screen') {
+          room.localParticipant.screenPublication = undefined;
+          room.localParticipant.screenAudioPublication = undefined;
+        }
+        room.emit('participantPermissionsChanged', undefined, room.localParticipant);
+      });
+    };
+
+    it('si le quitan el video con la cámara prendida, la cámara queda apagada en la interfaz', async () => {
+      const { result, room } = await joinRoom();
+      await act(async () => {
+        await result.current.toggleCamera();
+      });
+      expect(result.current.isCameraOn).toBe(true);
+
+      changePermissions(room, { canPublish: true, canPublishSources: [MICROPHONE, SCREEN_SHARE, 4] }, 'camera');
+
+      expect(result.current.isCameraOn).toBe(false);
+      expect(result.current.canVideo).toBe(false);
+      expect(result.current.canSpeak).toBe(true);
+      expect(result.current.participants[0].videoTrack).toBeNull();
+    });
+
+    it('si LiveKit despublica la cámara, la interfaz la muestra apagada aunque no llegue el aviso de permisos', async () => {
+      const { result, room } = await joinRoom();
+      await act(async () => {
+        await result.current.toggleCamera();
+      });
+
+      act(() => {
+        room.localParticipant.cameraPublication = undefined;
+        room.emit('localTrackUnpublished');
+      });
+
+      expect(result.current.isCameraOn).toBe(false);
+    });
+
+    it('al devolverle el permiso puede volver a prender la cámara sin reconectar', async () => {
+      const { result, room } = await joinRoom();
+      changePermissions(room, { canPublish: true, canPublishSources: [MICROPHONE] });
+      expect(result.current.canVideo).toBe(false);
+
+      changePermissions(room, { canPublish: true, canPublishSources: ALL });
+      expect(result.current.canVideo).toBe(true);
+      expect(room.connect).toHaveBeenCalledTimes(1);
+
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await result.current.toggleCamera();
+      });
+      expect(ok).toBe(true);
+      expect(result.current.isCameraOn).toBe(true);
+    });
+
+    it('si le quitan compartir pantalla mientras transmite, queda apagado', async () => {
+      const { result, room } = await joinRoom();
+      await act(async () => {
+        await result.current.toggleScreenShare();
+      });
+      expect(result.current.isScreenShareOn).toBe(true);
+
+      changePermissions(room, { canPublish: true, canPublishSources: [MICROPHONE, CAMERA] }, 'screen');
+
+      expect(result.current.isScreenShareOn).toBe(false);
+      expect(result.current.canScreenShare).toBe(false);
+      expect(result.current.canVideo).toBe(true);
+    });
+
+    it('sin ningún permiso de publicación queda solo escuchando: micrófono apagado y botones deshabilitados', async () => {
+      const { result, room } = await joinRoom();
+      room.localParticipant.setMicrophoneEnabled.mockClear();
+
+      changePermissions(room, { canPublish: false, canPublishSources: [] });
+
+      expect(result.current.canSpeak).toBe(false);
+      expect(result.current.canVideo).toBe(false);
+      expect(result.current.canScreenShare).toBe(false);
+      expect(result.current.isMuted).toBe(true);
+      expect(room.localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(false);
+    });
+
+    it('al recuperar el permiso de hablar, el micrófono vuelve a como lo tenía el usuario', async () => {
+      const { result, room } = await joinRoom();
+      changePermissions(room, { canPublish: false, canPublishSources: [] });
+      room.localParticipant.setMicrophoneEnabled.mockClear();
+
+      changePermissions(room, { canPublish: true, canPublishSources: ALL });
+
+      expect(result.current.canSpeak).toBe(true);
+      expect(result.current.isMuted).toBe(false);
+      expect(room.localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it('si el usuario estaba silenciado, recuperar el permiso no le abre el micrófono', async () => {
+      const { result, room } = await joinRoom();
+      act(() => result.current.toggleMute());
+      changePermissions(room, { canPublish: false, canPublishSources: [] });
+      room.localParticipant.setMicrophoneEnabled.mockClear();
+
+      changePermissions(room, { canPublish: true, canPublishSources: ALL });
+
+      expect(room.localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(false);
+      expect(result.current.isMuted).toBe(true);
+    });
+
+    it('ignora los cambios de permisos de otros participantes', async () => {
+      const { result, room } = await joinRoom();
+      const other = room.addRemote('other');
+
+      act(() => {
+        room.localParticipant.permissions = { canPublish: false, canPublishSources: [] };
+        room.emit('participantPermissionsChanged', undefined, other);
+      });
+
+      expect(result.current.canSpeak).toBe(true);
+      expect(result.current.canVideo).toBe(true);
+    });
+
+    it('sin permisos informados por LiveKit deja lo que había', async () => {
+      const { result, room } = await joinRoom();
+
+      act(() => {
+        room.localParticipant.permissions = undefined;
+        room.emit('participantPermissionsChanged', undefined, room.localParticipant);
+      });
+
+      expect(result.current.canVideo).toBe(true);
+    });
+
+    describe('toPublishPermissions', () => {
+      it('sin permisos devuelve null', () => {
+        expect(toPublishPermissions(undefined)).toBeNull();
+      });
+
+      it('sin canPublish no puede nada', () => {
+        expect(toPublishPermissions({ canPublish: false, canPublishSources: [MICROPHONE] })).toEqual({
+          canSpeak: false,
+          canVideo: false,
+          canScreenShare: false,
+        });
+      });
+
+      it('con canPublish y sin lista de fuentes puede todo, como lo interpreta LiveKit', () => {
+        expect(toPublishPermissions({ canPublish: true, canPublishSources: [] })).toEqual({
+          canSpeak: true,
+          canVideo: true,
+          canScreenShare: true,
+        });
+      });
+
+      it('con lista, solo lo que trae', () => {
+        expect(toPublishPermissions({ canPublish: true, canPublishSources: [CAMERA] })).toEqual({
+          canSpeak: false,
+          canVideo: true,
+          canScreenShare: false,
+        });
+      });
     });
   });
 });

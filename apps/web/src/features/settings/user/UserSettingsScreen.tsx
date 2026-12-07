@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GOOGLE_ACCOUNT_PASSWORD_MESSAGE } from '@discordia/core';
 import type { Status } from '../../../types';
 import { ActionLink, BlockButton, SquareAvatar, UnderlineInput } from '../../../ui';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../../ui/theme';
@@ -109,23 +110,44 @@ function AccountSection({ s }: { s: UserSettingsState }) {
         <BlockButton onPress={s.handleSaveProfile}>Guardar estado</BlockButton>
       </SettingsCell>
 
-      <SettingsCell title="Contraseña y seguridad" soon>
-        <form className={styles.form} onSubmit={s.handleUpdatePassword} noValidate>
-          <UnderlineInput label="contraseña actual" secret value={s.currentPassword} onChange={(e) => s.setCurrentPassword(e.target.value)} autoComplete="current-password" />
-          <UnderlineInput
-            label="contraseña nueva"
-            secret
-            value={s.newPassword}
-            onChange={(e) => s.setNewPassword(e.target.value)}
-            hint="mínimo 8 caracteres"
-            autoComplete="new-password"
-          />
-          <UnderlineInput label="confirmar contraseña" secret value={s.confirmPassword} onChange={(e) => s.setConfirmPassword(e.target.value)} autoComplete="new-password" />
-          {s.passwordMsg && (
-            <Feedback tone={s.passwordMsg.type === 'error' ? 'error' : 'default'}>/ {s.passwordMsg.text}</Feedback>
-          )}
-          <BlockButton type="submit">Actualizar contraseña</BlockButton>
-        </form>
+      <SettingsCell title="Contraseña y seguridad">
+        {s.isGoogleUser ? (
+          <p className={styles.note}>/ {GOOGLE_ACCOUNT_PASSWORD_MESSAGE}</p>
+        ) : (
+          <form className={styles.form} onSubmit={s.handleUpdatePassword} noValidate>
+            <UnderlineInput
+              label="contraseña actual"
+              secret
+              value={s.currentPassword}
+              onChange={(e) => s.setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              disabled={s.isChangingPassword}
+            />
+            <UnderlineInput
+              label="contraseña nueva"
+              secret
+              value={s.newPassword}
+              onChange={(e) => s.setNewPassword(e.target.value)}
+              hint="mínimo 8 caracteres"
+              autoComplete="new-password"
+              disabled={s.isChangingPassword}
+            />
+            <UnderlineInput
+              label="confirmar contraseña"
+              secret
+              value={s.confirmPassword}
+              onChange={(e) => s.setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              disabled={s.isChangingPassword}
+            />
+            {s.passwordMsg && (
+              <Feedback tone={s.passwordMsg.type === 'error' ? 'error' : 'default'}>/ {s.passwordMsg.text}</Feedback>
+            )}
+            <BlockButton type="submit" disabled={s.isChangingPassword}>
+              {s.isChangingPassword ? 'Actualizando…' : 'Actualizar contraseña'}
+            </BlockButton>
+          </form>
+        )}
       </SettingsCell>
 
       <SettingsCell title="Autenticación de dos factores">

@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
+  PASSWORD_CHANGED_MESSAGE,
   activateTwoFactor,
+  changePassword,
+  describePasswordChangeError,
   disableTwoFactor,
   getTwoFactorStatus,
   regenerateRecoveryCodes,
   setupTwoFactor,
   useSession,
+  validatePasswordChange,
 } from '@discordia/core';
 import { User, Status } from '../../../types';
 import { SettingsTab, BACKUP_CODES } from './shared';
@@ -79,6 +83,7 @@ export function useUserSettingsState(props: UserSettingsProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Premium y puntos son reales (PremiumCell y PointsCell, Payments)
 
@@ -218,27 +223,31 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
-  // Password update handler
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  // Cambio de contraseña: Auth-User verifica la actual con Auth0 y pone la nueva
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassword) {
-      setPasswordMsg({ type: 'error', text: 'Ingresá tu contraseña actual.' });
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordMsg({ type: 'error', text: 'La contraseña nueva debe tener al menos 8 caracteres.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordMsg({ type: 'error', text: 'Las contraseñas no coinciden.' });
+    if (isChangingPassword) return;
+    const invalid = validatePasswordChange(currentPassword, newPassword, confirmPassword);
+    if (invalid) {
+      setPasswordMsg({ type: 'error', text: invalid });
       return;
     }
 
-    setPasswordMsg({ type: 'success', text: 'Contraseña actualizada.' });
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setTimeout(() => setPasswordMsg(null), 3500);
+    setIsChangingPassword(true);
+    setPasswordMsg(null);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setPasswordMsg({ type: 'success', text: PASSWORD_CHANGED_MESSAGE });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setPasswordMsg(null), 3500);
+    } catch (err: unknown) {
+      // Solo se limpia la actual si estaba mal: lo demás se puede corregir sin volver a tipear todo
+      setPasswordMsg({ type: 'error', text: describePasswordChangeError(err) });
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   const copyBackupCodesToClipboard = () => {
@@ -306,6 +315,7 @@ export function useUserSettingsState(props: UserSettingsProps) {
     passwordMsg,
     setPasswordMsg,
     handleSaveProfile,
+    isChangingPassword,
     handleUpdatePassword,
     copyBackupCodesToClipboard,
   };
