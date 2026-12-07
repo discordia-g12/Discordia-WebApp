@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, KeyboardAvoidingView, Modal as RNModal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
+import { Animated, Keyboard, KeyboardAvoidingView, Modal as RNModal, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import { makeStyles, useTheme } from '../../theme'
 import { Background, DisplayText, Text, duration, easing, keyboardAvoidingBehavior, useNativeDriver, useReducedMotion, useRise } from '../../ui'
+
+/** Espacio que queda libre sobre el teclado debajo del campo enfocado: alcanza para el hint o el botón que sigue. */
+const KEYBOARD_CLEARANCE = 120
 
 export interface SettingsSection<T extends string> {
   id: T
@@ -45,6 +48,30 @@ export function SettingsScreen<T extends string>({ visible, title, identity, sec
   // La fila del menú se desliza hasta la sección elegida (si quedó afuera, a la derecha)
   const menuRef = useRef<ScrollViewInstance>(null)
   const positions = useRef<Partial<Record<T, number>>>({})
+  // Con el teclado abierto, la lista sube hasta dejar a la vista el campo enfocado y lo que tiene debajo (el botón)
+  const cellsRef = useRef<ScrollViewInstance>(null)
+  const scrollY = useRef(0)
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
+  useEffect(() => {
+    if (!mounted) return
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', e => {
+      setKeyboardOpen(true)
+      const top = e.endCoordinates.screenY
+      // El KeyboardAvoidingView tarda un instante en achicar la lista: se mide el campo cuando ya se acomodó
+      setTimeout(() => {
+        TextInput.State.currentlyFocusedInput?.()?.measureInWindow((_x, y, _w, h) => {
+          const overflow = y + h + KEYBOARD_CLEARANCE - top
+          if (overflow > 0) cellsRef.current?.scrollTo({ y: scrollY.current + overflow, animated: true })
+        })
+      }, 150)
+    })
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardOpen(false))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [mounted])
+
   useEffect(() => {
     const x = positions.current[active]
     if (x !== undefined) menuRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: !reduce })
@@ -111,7 +138,12 @@ export function SettingsScreen<T extends string>({ visible, title, identity, sec
           </View>
           <ScrollView
             key={active}
-            contentContainerStyle={[styles.cells, { paddingBottom: insets.bottom + 48 }]}
+            ref={cellsRef}
+            onScroll={e => {
+              scrollY.current = e.nativeEvent.contentOffset.y
+            }}
+            scrollEventThrottle={16}
+            contentContainerStyle={[styles.cells, { paddingBottom: insets.bottom + 48 + (keyboardOpen ? KEYBOARD_CLEARANCE : 0) }]}
             keyboardShouldPersistTaps="handled"
           >
             {children}
