@@ -20,6 +20,14 @@ export class TimeoutError extends Error {
 export const PROBLEM_TYPES = {
   EMAIL_NOT_VERIFIED: 'https://discordia.app/problems/email-not-verified',
   PASSWORD_RESET_THROTTLED: 'https://discordia.app/problems/password-reset-throttled',
+  /** La contraseña actual que se mandó para cambiarla es incorrecta (Auth-User, 400). */
+  INVALID_CURRENT_PASSWORD: 'https://discordia.app/problems/invalid-current-password',
+  /** La política de contraseñas de Auth0 rechazó la nueva: débil, ya usada o muy común (Auth-User, 422). */
+  PASSWORD_REJECTED: 'https://discordia.app/problems/password-rejected',
+  /** La cuenta entra con Google (u otro proveedor) y no tiene contraseña para cambiar (Auth-User, 422). */
+  PASSWORD_CHANGE_NOT_AVAILABLE: 'https://discordia.app/problems/password-change-not-available',
+  /** Demasiados intentos de cambiar la contraseña en esta cuenta (Auth-User, 429). */
+  PASSWORD_CHANGE_THROTTLED: 'https://discordia.app/problems/password-change-throttled',
   /** La cuenta fue suspendida por el staff de la plataforma (Kong o Auth-User, 403). */
   ACCOUNT_SUSPENDED: 'https://discordia.app/problems/account-suspended',
   /** El endpoint es solo para el staff de la plataforma (Auth-User, 403). */

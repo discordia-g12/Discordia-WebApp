@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { configureClient, setApiMock, useSession } from '@discordia/core';
+import { ApiError, PROBLEM_TYPES, configureClient, setApiMock, useSession } from '@discordia/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserSettingsScreen } from '../user/UserSettingsScreen';
 import type { User } from '../../../types';
@@ -56,14 +56,75 @@ describe('UserSettingsScreen (rediseño)', () => {
     expect(screen.queryByText('guardado/')).toBeNull();
   });
 
-  it('lo que no se guarda en el servidor queda deshabilitado con "próximamente"', () => {
-    renderSettings();
+  describe('Contraseña y seguridad', () => {
+    const mockApi = (changePassword: (current: string, next: string) => Promise<void>) =>
+      setApiMock({
+        getMyProfile: vi.fn(),
+        upsertMyProfile: vi.fn(),
+        getUsersBulk: vi.fn(),
+        requestPasswordReset: vi.fn(),
+        changePassword,
+      });
 
-    const password = screen.getByRole('region', { name: 'Contraseña y seguridad' });
-    expect(within(password).getByText('próximamente')).toBeTruthy();
-    // Deshabilitados por el fieldset (la propiedad .disabled de cada control no lo refleja; :disabled sí)
-    expect(within(password).getByRole('button', { name: 'Actualizar contraseña /' }).matches(':disabled')).toBe(true);
-    expect(within(password).getByLabelText('contraseña actual').matches(':disabled')).toBe(true);
+    const fillPasswords = (current: string, next: string, confirm: string) => {
+      const region = screen.getByRole('region', { name: 'Contraseña y seguridad' });
+      fireEvent.change(within(region).getByLabelText('contraseña actual'), { target: { value: current } });
+      fireEvent.change(within(region).getByLabelText('contraseña nueva'), { target: { value: next } });
+      fireEvent.change(within(region).getByLabelText('confirmar contraseña'), { target: { value: confirm } });
+      return region;
+    };
+
+    afterEach(() => setApiMock(null));
+
+    it('cambia la contraseña en el servidor y limpia el formulario', async () => {
+      const changePassword = vi.fn().mockResolvedValue(undefined);
+      mockApi(changePassword);
+      renderSettings({ currentUser: { ...user, id: 'auth0|123' } as User });
+
+      const region = fillPasswords('actual-123', 'nueva-4567', 'nueva-4567');
+      expect(within(region).queryByText('próximamente')).toBeNull();
+      fireEvent.click(within(region).getByRole('button', { name: 'Actualizar contraseña /' }));
+
+      await waitFor(() => expect(within(region).getByText(/Contraseña actualizada\./)).toBeTruthy());
+      expect(changePassword).toHaveBeenCalledWith('actual-123', 'nueva-4567');
+      expect((within(region).getByLabelText('contraseña actual') as HTMLInputElement).value).toBe('');
+      expect((within(region).getByLabelText('contraseña nueva') as HTMLInputElement).value).toBe('');
+    });
+
+    it('valida en el cliente y no llama al servidor si algo está mal', async () => {
+      const changePassword = vi.fn().mockResolvedValue(undefined);
+      mockApi(changePassword);
+      renderSettings({ currentUser: { ...user, id: 'auth0|123' } as User });
+
+      const region = fillPasswords('actual-123', 'nueva-4567', 'otra-45678');
+      fireEvent.click(within(region).getByRole('button', { name: 'Actualizar contraseña /' }));
+
+      expect(await within(region).findByText(/Las contraseñas no coinciden\./)).toBeTruthy();
+      expect(changePassword).not.toHaveBeenCalled();
+    });
+
+    it('si la contraseña actual es incorrecta lo dice, y no dice que se actualizó', async () => {
+      mockApi(
+        vi.fn().mockRejectedValue(
+          new ApiError({ status: 400, type: PROBLEM_TYPES.INVALID_CURRENT_PASSWORD, detail: 'The current password is incorrect.' }),
+        ),
+      );
+      renderSettings({ currentUser: { ...user, id: 'auth0|123' } as User });
+
+      const region = fillPasswords('mal-12345', 'nueva-4567', 'nueva-4567');
+      fireEvent.click(within(region).getByRole('button', { name: 'Actualizar contraseña /' }));
+
+      expect(await within(region).findByText(/La contraseña actual no es correcta\./)).toBeTruthy();
+      expect(within(region).queryByText(/Contraseña actualizada/)).toBeNull();
+    });
+
+    it('una cuenta de Google no tiene contraseña: sin formulario, con la explicación', () => {
+      renderSettings({ currentUser: { ...user, id: 'google-oauth2|123' } as User });
+
+      const region = screen.getByRole('region', { name: 'Contraseña y seguridad' });
+      expect(within(region).getByText(/entra con Google/)).toBeTruthy();
+      expect(within(region).queryByLabelText('contraseña actual')).toBeNull();
+    });
   });
 
   describe('FACTURA → Premium y Puntos (Payments)', () => {
