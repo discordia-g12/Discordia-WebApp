@@ -2,13 +2,18 @@ import React, { useEffect, useState } from 'react'
 import { Image, Platform, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import {
+  GOOGLE_ACCOUNT_PASSWORD_MESSAGE,
+  PASSWORD_CHANGED_MESSAGE,
   activateTwoFactor,
+  changePassword,
+  describePasswordChangeError,
   disableTwoFactor,
   getTwoFactorStatus,
   regenerateRecoveryCodes,
   setupTwoFactor,
   usePushSettings,
   useSession,
+  validatePasswordChange,
 } from '@discordia/core'
 import { useAuth } from '../../../providers/AppProviders'
 import { makeStyles, useThemePreference, type ThemePreference } from '../../../theme'
@@ -73,6 +78,13 @@ export function UserSettingsScreen({ visible, onClose, onEditProfile, onLogout }
   const [disablePassword, setDisablePassword] = useState('')
   const [disableError, setDisableError] = useState<string | null>(null)
   const [isDisabling, setIsDisabling] = useState(false)
+
+  // Cambio de contraseña
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   const effectiveUserId =
     (userProfile?.id && userProfile.id !== 'temp_id' ? userProfile.id : '') ||
@@ -144,6 +156,28 @@ export function UserSettingsScreen({ visible, onClose, onEditProfile, onLogout }
       setSetupError(eObj?.detail || eObj?.message || 'Código de verificación incorrecto o expirado.')
     } finally {
       setIsActivating(false)
+    }
+  }
+
+  const handleChangePassword = async () => {
+    if (isChangingPassword) return
+    const invalid = validatePasswordChange(currentPassword, newPassword, confirmPassword)
+    if (invalid) {
+      setPasswordMsg({ type: 'error', text: invalid })
+      return
+    }
+    setIsChangingPassword(true)
+    setPasswordMsg(null)
+    try {
+      await changePassword(currentPassword, newPassword)
+      setPasswordMsg({ type: 'success', text: PASSWORD_CHANGED_MESSAGE })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (err: unknown) {
+      setPasswordMsg({ type: 'error', text: describePasswordChangeError(err) })
+    } finally {
+      setIsChangingPassword(false)
     }
   }
 
@@ -243,8 +277,49 @@ export function UserSettingsScreen({ visible, onClose, onEditProfile, onLogout }
             )}
           </SettingsCell>
 
-          <SettingsCell title="Contraseña y seguridad" soon index={1}>
-            <UnderlineInput label="contraseña" value="••••••••••" disabled />
+          <SettingsCell title="Contraseña y seguridad" index={1}>
+            {isGoogleUser ? (
+              <Text variant="meta" tone="muted">
+                / {GOOGLE_ACCOUNT_PASSWORD_MESSAGE}
+              </Text>
+            ) : (
+              <View style={styles.tfaBlock}>
+                <UnderlineInput
+                  label="contraseña actual"
+                  secret
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  disabled={isChangingPassword}
+                />
+                <UnderlineInput
+                  label="contraseña nueva"
+                  secret
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  hint="mínimo 8 caracteres"
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  disabled={isChangingPassword}
+                />
+                <UnderlineInput
+                  label="confirmar contraseña"
+                  secret
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  disabled={isChangingPassword}
+                />
+                {passwordMsg && (
+                  <Feedback tone={passwordMsg.type === 'error' ? 'error' : 'default'}>{`/ ${passwordMsg.text}`}</Feedback>
+                )}
+                <BlockButton loading={isChangingPassword} onPress={handleChangePassword}>
+                  Actualizar contraseña /
+                </BlockButton>
+              </View>
+            )}
           </SettingsCell>
 
           <SettingsCell title="Autenticación de dos factores" index={2}>

@@ -16,6 +16,8 @@ export * from './api/mock';
 export * from './api/users';
 export * from './api/images';
 export * from './api/passwordReset';
+export * from './api/passwordChange';
+export * from './auth/passwordChange';
 export * from './api/channelLayout';
 export * from './api/servers';
 export * from './api/roles';
