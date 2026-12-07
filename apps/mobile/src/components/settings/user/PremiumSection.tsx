@@ -1,10 +1,12 @@
 import React, { useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 import {
+  checkoutResultMessage,
   formatPrice,
   premiumErrorMessage,
   useCancelPremium,
   useMySubscriptionQuery,
+  usePaymentStatus,
   usePremiumPlansQuery,
   useSubscribePremium,
   type PremiumPlanId,
@@ -37,8 +39,9 @@ function statusLine(subscription: PremiumSubscription): string {
 }
 
 /**
- * FACTURA → Discordia Premium, como en la web (PremiumCell): alta con la pasarela de prueba de Payments, estado y
- * cancelación. Cancelar no corta Premium: vale hasta el fin del período ya pago. No se cobra dinero real.
+ * FACTURA → Discordia Premium, como en la web (PremiumCell): alta con una suscripción de Mercado Pago (se autoriza
+ * en el navegador; mientras tanto se sigue el pago hasta que se activa), estado y cancelación. Cancelar no corta
+ * Premium: vale hasta el fin del período ya pago. Cuentas de prueba de MP: no se cobra dinero real.
  */
 export function PremiumSection() {
   const styles = useStyles()
@@ -47,9 +50,12 @@ export function PremiumSection() {
   const subscribe = useSubscribePremium()
   const cancel = useCancelPremium()
   const [plan, setPlan] = useState<PremiumPlanId>('monthly')
-  const [cardNumber, setCardNumber] = useState('')
+  const [payerEmail, setPayerEmail] = useState('')
+  const [paymentId, setPaymentId] = useState<string | null>(null)
+  const payment = usePaymentStatus(paymentId).data
   const [confirming, setConfirming] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'default' | 'error'; text: string } | null>(null)
+  const result = feedback ?? (payment ? checkoutResultMessage(payment) : null)
 
   const current = subscription.data ?? null
   const selected = plans.data?.find(p => p.plan === plan)
@@ -57,11 +63,11 @@ export function PremiumSection() {
   const pay = () => {
     setFeedback(null)
     subscribe.mutate(
-      { plan, cardNumber },
+      { plan, payerEmail: payerEmail.trim() },
       {
-        onSuccess: done => {
-          setFeedback({ tone: 'default', text: `Premium activo hasta el ${day(done.currentPeriodEnd)}.` })
-          setCardNumber('')
+        onSuccess: ({ paymentId: id, checkoutUrl }) => {
+          setPaymentId(id)
+          if (checkoutUrl) void Linking.openURL(checkoutUrl)
         },
         onError: err => setFeedback({ tone: 'error', text: premiumErrorMessage(err) }),
       }
@@ -123,26 +129,22 @@ export function PremiumSection() {
             onChange={setPlan}
           />
           <UnderlineInput
-            label="número de tarjeta"
-            keyboardType="number-pad"
-            autoComplete="cc-number"
-            placeholder="4242 4242 4242 4242"
-            value={cardNumber}
-            onChangeText={setCardNumber}
+            label="mail de tu cuenta de Mercado Pago"
+            keyboardType="email-address"
+            autoComplete="email"
+            autoCapitalize="none"
+            value={payerEmail}
+            onChangeText={setPayerEmail}
           />
           <Text variant="meta" tone="muted">
-            / Pasarela de prueba: 4242 4242 4242 4242 se aprueba; 4000 0000 0000 0002 se rechaza. No se cobra dinero real.
+            / Se autoriza en Mercado Pago, que cobra en pesos cada período. Cuenta de prueba: no se cobra dinero real.
           </Text>
-          <BlockButton
-            onPress={pay}
-            loading={subscribe.isPending}
-            disabled={!selected || cardNumber.replace(/\D/g, '').length < 12}
-          >
+          <BlockButton onPress={pay} loading={subscribe.isPending} disabled={!selected || !payerEmail.includes('@')}>
             {selected ? `Suscribirme · ${formatPrice(selected.priceCents, selected.currency)} ${PERIOD_LABEL[plan]}` : 'Suscribirme'}
           </BlockButton>
         </View>
       )}
-      {feedback && <Feedback tone={feedback.tone}>{feedback.text}</Feedback>}
+      {result && <Feedback tone={result.tone}>{result.text}</Feedback>}
 
       <ConfirmModal
         visible={confirming}

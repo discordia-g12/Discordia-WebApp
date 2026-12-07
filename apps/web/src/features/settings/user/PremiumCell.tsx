@@ -11,6 +11,7 @@ import {
 } from '@discordia/core';
 import { BlockButton, Skeleton, UnderlineInput } from '../../../ui';
 import { Choice, Feedback, SettingsCell } from '../SettingsScreen';
+import { goToCheckout, useCheckoutReturn } from './checkoutReturn';
 import styles from './UserSettingsScreen.module.css';
 
 // Lo que aplican Server-Roles y Chat (ADR-011 de Payments)
@@ -35,8 +36,9 @@ function statusLine(subscription: PremiumSubscription): string {
 }
 
 /**
- * Discordia Premium: alta, estado y cancelación. El cobro va por la pasarela simulada de Payments (ADR-010): no
- * se cobra dinero real. Cancelar no corta Premium: vale hasta el fin del período ya pago.
+ * Discordia Premium: alta, estado y cancelación. El alta es una suscripción de Mercado Pago (ADR-012 de Payments,
+ * con usuarios de prueba: no se mueve dinero real) que MP cobra cada período. Cancelar no corta Premium: vale
+ * hasta el fin del período ya pago.
  */
 export function PremiumCell() {
   const plans = usePremiumPlansQuery();
@@ -44,8 +46,9 @@ export function PremiumCell() {
   const subscribe = useSubscribePremium();
   const cancel = useCancelPremium();
   const [plan, setPlan] = useState<PremiumPlanId>('monthly');
-  const [cardNumber, setCardNumber] = useState('');
+  const [payerEmail, setPayerEmail] = useState('');
   const [feedback, setFeedback] = useState<{ tone: 'default' | 'error'; text: string } | null>(null);
+  const returned = useCheckoutReturn('premium');
 
   const current = subscription.data ?? null;
   const selected = plans.data?.find((p) => p.plan === plan);
@@ -54,11 +57,11 @@ export function PremiumCell() {
     event.preventDefault();
     setFeedback(null);
     subscribe.mutate(
-      { plan, cardNumber },
+      { plan, payerEmail: payerEmail.trim() },
       {
-        onSuccess: (done) => {
-          setFeedback({ tone: 'default', text: `Premium activo hasta el ${day(done.currentPeriodEnd)}.` });
-          setCardNumber('');
+        onSuccess: ({ checkoutUrl }) => {
+          if (checkoutUrl) goToCheckout(checkoutUrl);
+          else setFeedback({ tone: 'default', text: 'Esa suscripción ya se procesó.' });
         },
         onError: (err) => setFeedback({ tone: 'error', text: premiumErrorMessage(err) }),
       }
@@ -111,28 +114,23 @@ export function PremiumCell() {
             onChange={setPlan}
           />
           <UnderlineInput
-            label="número de tarjeta"
-            inputMode="numeric"
-            autoComplete="cc-number"
-            placeholder="4242 4242 4242 4242"
-            value={cardNumber}
-            onChange={(e) => setCardNumber(e.target.value)}
+            label="mail de tu cuenta de Mercado Pago"
+            type="email"
+            autoComplete="email"
+            value={payerEmail}
+            onChange={(e) => setPayerEmail(e.target.value)}
           />
           <p className={styles.note}>
-            / Pasarela de prueba: 4242 4242 4242 4242 se aprueba; 4000 0000 0000 0002 se rechaza. No se cobra dinero
-            real.
+            / Se autoriza en Mercado Pago, que cobra en pesos cada período. Cuenta de prueba: no se cobra dinero real.
           </p>
           <div className={styles.packAction}>
-            <BlockButton
-              type="submit"
-              loading={subscribe.isPending}
-              disabled={!selected || cardNumber.replace(/\D/g, '').length < 12}
-            >
+            <BlockButton type="submit" loading={subscribe.isPending} disabled={!selected || !payerEmail.includes('@')}>
               {selected ? `Suscribirme · ${formatPrice(selected.priceCents, selected.currency)} ${PERIOD_LABEL[plan]}` : 'Suscribirme'}
             </BlockButton>
           </div>
         </form>
       )}
+      {returned && <Feedback tone={returned.tone}>/ {returned.text}</Feedback>}
       {feedback && <Feedback tone={feedback.tone}>/ {feedback.text}</Feedback>}
     </SettingsCell>
   );
