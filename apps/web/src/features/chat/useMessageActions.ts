@@ -1,5 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ApiError,
+  PREMIUM_REQUIRED_CODE,
+  PREMIUM_REQUIRED_MESSAGE,
   deleteMessage as apiDeleteMessage,
   editMessage as apiEditMessage,
   toggleReaction as apiToggleReaction,
@@ -70,7 +73,12 @@ export function useMessageActions(channelId: string | null) {
           list.map((m) => (m.id === messageId ? { ...m, reactions: previousReactions } : m))
         );
       }
-      const message = err instanceof Error ? err.message : 'No se pudo actualizar la reacción';
+      const message =
+        err instanceof ApiError && err.code === PREMIUM_REQUIRED_CODE
+          ? PREMIUM_REQUIRED_MESSAGE
+          : err instanceof Error
+            ? err.message
+            : 'No se pudo actualizar la reacción';
       showToast(message, 'danger');
     }
   };

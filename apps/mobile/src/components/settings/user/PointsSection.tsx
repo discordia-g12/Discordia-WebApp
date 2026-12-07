@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 import {
+  checkoutResultMessage,
   formatPoints,
   formatPrice,
   purchaseErrorMessage,
+  usePaymentStatus,
   usePointPackagesQuery,
   usePurchasePoints,
   useWalletQuery,
@@ -11,7 +13,7 @@ import {
   type PointPackage,
 } from '@discordia/core'
 import { makeStyles } from '../../../theme'
-import { ActionLink, BlockButton, Text, UnderlineInput } from '../../../ui'
+import { ActionLink, BlockButton, Text } from '../../../ui'
 import { Feedback, SettingsCell } from '../SettingsScreen'
 
 const HISTORY_LIMIT = 10
@@ -28,8 +30,9 @@ function movementDate(iso: string): string {
 }
 
 /**
- * FACTURA → puntos (historia Comprar puntos), como en la web: saldo, paquetes, pago con la pasarela de prueba de
- * Payments e historial. No se cobra dinero real.
+ * FACTURA → puntos (historia Comprar puntos), como en la web: saldo, paquetes, pago en Mercado Pago (se abre en el
+ * navegador; mientras tanto se sigue el pago hasta que se acredita) e historial. Cuentas de prueba de MP: no se
+ * cobra dinero real.
  */
 export function PointsSection() {
   const styles = useStyles()
@@ -37,19 +40,21 @@ export function PointsSection() {
   const wallet = useWalletQuery(HISTORY_LIMIT)
   const purchase = usePurchasePoints()
   const [selected, setSelected] = useState<PointPackage | null>(null)
-  const [cardNumber, setCardNumber] = useState('')
+  const [paymentId, setPaymentId] = useState<string | null>(null)
+  const payment = usePaymentStatus(paymentId).data
   const [feedback, setFeedback] = useState<{ tone: 'default' | 'error'; text: string } | null>(null)
+  const result = feedback ?? (payment ? checkoutResultMessage(payment) : null)
 
   const pay = () => {
     if (!selected) return
     setFeedback(null)
     purchase.mutate(
-      { packageId: selected.id, cardNumber },
+      { packageId: selected.id },
       {
-        onSuccess: ({ purchase: done, balance }) => {
-          setFeedback({ tone: 'default', text: `Se acreditaron ${formatPoints(done.points)} puntos. Saldo: ${formatPoints(balance)}.` })
+        onSuccess: ({ paymentId: id, checkoutUrl }) => {
           setSelected(null)
-          setCardNumber('')
+          setPaymentId(id)
+          if (checkoutUrl) void Linking.openURL(checkoutUrl)
         },
         onError: err => setFeedback({ tone: 'error', text: purchaseErrorMessage(err) }),
       }
@@ -93,20 +98,12 @@ export function PointsSection() {
             <Text variant="bodySmall" bold>
               {`${formatPoints(selected.points)} puntos · ${formatPrice(selected.priceCents, selected.currency)}/`}
             </Text>
-            <UnderlineInput
-              label="número de tarjeta"
-              keyboardType="number-pad"
-              autoComplete="cc-number"
-              placeholder="4242 4242 4242 4242"
-              value={cardNumber}
-              onChangeText={setCardNumber}
-            />
             <Text variant="meta" tone="muted">
-              / Pasarela de prueba: 4242 4242 4242 4242 se aprueba; 4000 0000 0000 0002 se rechaza. No se cobra dinero real.
+              / Se paga en Mercado Pago, en pesos, con una cuenta de prueba: no se cobra dinero real.
             </Text>
             <View style={styles.actions}>
-              <BlockButton onPress={pay} loading={purchase.isPending} disabled={cardNumber.replace(/\D/g, '').length < 12}>
-                Pagar
+              <BlockButton onPress={pay} loading={purchase.isPending}>
+                Pagar con Mercado Pago
               </BlockButton>
               <ActionLink onPress={() => setSelected(null)} disabled={purchase.isPending}>
                 cancelar
@@ -114,7 +111,7 @@ export function PointsSection() {
             </View>
           </View>
         )}
-        {feedback && <Feedback tone={feedback.tone}>{feedback.text}</Feedback>}
+        {result && <Feedback tone={result.tone}>{result.text}</Feedback>}
       </SettingsCell>
 
       <SettingsCell title="Historial" index={1}>

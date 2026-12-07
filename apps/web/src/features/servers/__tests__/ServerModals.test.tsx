@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('CreateServerModal', () => {
-  const png = () => new File([new Uint8Array([137, 80, 78, 71])], 'icono.png', { type: 'image/png' });
+  const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'icono.png', { type: 'image/png' });
 
   it('propone un nombre y crea con el que quede, sin ícono si no se eligió', async () => {
     const onCreateServer = vi.fn().mockResolvedValue(undefined);

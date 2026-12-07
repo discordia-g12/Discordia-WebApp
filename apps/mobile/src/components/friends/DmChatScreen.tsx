@@ -5,11 +5,13 @@ import {
   DM_HEADER_COMPACT_ICONS,
   JUMP_LOAD_FAILED_MESSAGE,
   JUMP_NOT_FOUND_MESSAGE,
+  attachmentLimitFor,
   canPinMessages,
   dmHeaderActions,
   uploadAttachment,
   useAutoMarkChannelRead,
   useFriendRequestsQuery,
+  useMySubscriptionQuery,
   usePinnedMessagesQuery,
   usePresenceQuery,
   type DmHeaderAction,
@@ -69,6 +71,8 @@ export default function DmChatScreen({ userId, inboxConnected, onBack, onOpenPro
   const { currentUserId, toggleReaction, togglePin } = useData()
   const appActive = useAppActive()
   const pickAttachment = usePickAttachment()
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium: adjuntos de 50 MB
+  const premium = Boolean(useMySubscriptionQuery().data)
   const { profileQuery, withQuery, conversation, actions } = useDmConversation(userId)
   const { messages, history, send, refresh } = useDmMessages(userId, conversation)
   const profile = profileQuery.data
@@ -87,7 +91,7 @@ export default function DmChatScreen({ userId, inboxConnected, onBack, onOpenPro
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
   const [pinnedOpen, setPinnedOpen] = useState(false)
   const [levelOpen, setLevelOpen] = useState(false)
-  // Búsqueda dentro de la conversación (ADR-04 de Chat-Engine)
+  // Búsqueda dentro de la conversación (ADR-004 de Chat-Engine)
   const [searchOpen, setSearchOpen] = useState(false)
   // Mensaje fijado al que se está yendo (MessageList lo centra y lo marca)
   const [focusMessageId, setFocusMessageId] = useState<string | null>(null)
@@ -109,7 +113,8 @@ export default function DmChatScreen({ userId, inboxConnected, onBack, onOpenPro
   }, [inboxConnected, conversationId, refresh])
 
   const pick = async () => {
-    const picked = await pickAttachment()
+    // Un DM no tiene servidor: 10 MB, o 50 MB con Premium
+    const picked = await pickAttachment(attachmentLimitFor(0, premium))
     if (picked) setAttachment(picked)
   }
 

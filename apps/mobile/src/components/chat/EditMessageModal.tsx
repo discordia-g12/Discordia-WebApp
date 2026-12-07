@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { customEmojisToText, encodeCustomEmojis, rememberCustomEmojis, useServerEmojisQuery } from '@discordia/core'
+import { customEmojisToText, encodeCustomEmojis, rememberCustomEmojis, useUsableServerEmojis } from '@discordia/core'
 import { useData, useUI } from '../../providers/AppProviders'
 import { Modal, ModalActions, ModalForm, UnderlineInput } from '../../ui'
 import type { Message } from '../../types'
@@ -21,12 +21,9 @@ export default function EditMessageModal({ visible, message, channelId, serverId
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const serverEmojis = useServerEmojisQuery(visible ? (serverId ?? null) : null).data?.emojis
-  // Los emojis de la copia del mensaje y los del servidor: con ellos, lo que se ve como :nombre: vuelve a ser token
-  const known = useMemo(
-    () => [...(message?.emojis ?? []), ...(serverEmojis ?? [])],
-    [message?.emojis, serverEmojis],
-  )
+  const { usable } = useUsableServerEmojis(visible ? (serverId ?? null) : null)
+  // Los emojis de la copia del mensaje y los que puede usar: con ellos, lo que se ve como :nombre: vuelve a ser token
+  const known = useMemo(() => [...(message?.emojis ?? []), ...usable], [message?.emojis, usable])
 
   useEffect(() => {
     if (visible && message) {

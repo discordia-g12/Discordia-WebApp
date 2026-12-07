@@ -27,13 +27,13 @@ describe('VoiceView (rediseño)', () => {
     expect(within(tiles).getByLabelText('Micrófono silenciado')).toBeTruthy();
   });
 
-  it('la última ficha invita a la llamada; elegir actividad todavía no está disponible', () => {
+  it('la última ficha invita a la llamada', () => {
     const onInvite = vi.fn();
     render(<VoiceView channelName="meet core" participants={[{ user: u('me', 'Mar') }]} onInvite={onInvite} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Invitar a la llamada/ }));
     expect(onInvite).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: /Elegir actividad/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Elegir actividad/ })).toBeNull();
   });
 
   it('las columnas del mosaico crecen con la cantidad de fichas', () => {

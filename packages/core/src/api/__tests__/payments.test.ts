@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ApiError, NetworkError, parseErrorResponse } from '../errors';
 import {
   boostErrorMessage,
+  checkoutResultMessage,
   formatPoints,
   formatPrice,
   isOutcomeUnknown,
@@ -19,8 +20,8 @@ describe('payments: textos e idempotencia', () => {
     expect(formatPoints(15000)).toBe('15.000');
   });
 
-  it('los emojis (sin backend) son el único beneficio próximamente', () => {
-    expect([...UPCOMING_BOOST_BENEFITS]).toEqual(['emoji_slots_20']);
+  it('ningún beneficio queda próximamente: los emojis ya los aplica Server-Roles', () => {
+    expect([...UPCOMING_BOOST_BENEFITS]).toEqual([]);
   });
 
   it('un 429 del gateway pide esperar, sin decir que se cobró', () => {
@@ -44,6 +45,20 @@ describe('payments: textos e idempotencia', () => {
       'No se acreditaron puntos: la tarjeta no tiene fondos suficientes.'
     );
     expect(purchaseErrorMessage(problem(503, { code: 'purchase_refunded' }))).toMatch(/devolvimos el pago/);
+  });
+
+  it('el resultado de un pago de Mercado Pago dice si se acreditó y por qué no', () => {
+    const base = { id: 'p1', productId: 'points_500', createdAt: '', completedAt: null };
+    expect(checkoutResultMessage({ ...base, kind: 'points', status: 'pending', failureReason: null }).text).toMatch(/Esperando/);
+    expect(checkoutResultMessage({ ...base, kind: 'points', status: 'completed', failureReason: null })).toEqual({
+      tone: 'default',
+      text: 'Se acreditaron los puntos.',
+    });
+    expect(checkoutResultMessage({ ...base, kind: 'premium', status: 'failed', failureReason: 'not_charged' })).toEqual({
+      tone: 'error',
+      text: 'No se activó Premium: no se llegó a pagar a tiempo.',
+    });
+    expect(checkoutResultMessage({ ...base, kind: 'points', status: 'refunded', failureReason: null }).text).toMatch(/devolvimos/);
   });
 
   it('saldo insuficiente dice cuántos puntos faltan (CA 2 de Usar puntos para boostear)', () => {

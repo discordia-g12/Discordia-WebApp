@@ -1,12 +1,12 @@
 import React, { useRef, useState, type ComponentRef } from 'react'
-import { Image, Pressable, ScrollView, Text as RNText, View } from 'react-native'
+import { Pressable, ScrollView, Text as RNText, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { EMOJI_CATEGORIES, QUICK_EMOJIS, useServerEmojisQuery, type CustomReactionEmoji } from '@discordia/core'
+import { EMOJI_CATEGORIES, QUICK_EMOJIS, useUsableServerEmojis, type CustomReactionEmoji } from '@discordia/core'
 import { makeStyles } from '../../theme'
 import { ActionLink, Modal, ModalForm, Text } from '../../ui'
 import type { Message } from '../../types'
 import { useUI } from '../../providers/AppProviders'
-import { remoteImage } from '../../utils/remoteImage'
+import { ServerEmojiGroups } from './ServerEmojiPickerModal'
 
 interface MessageActionsModalProps {
   visible: boolean
@@ -25,6 +25,8 @@ interface MessageActionsModalProps {
   /** Si puede fijar este mensaje (canPinMessage de core). */
   canPin?: boolean
   onTogglePin?: () => void
+  /** Reportar el mensaje a los moderadores (historia #62). Solo en un servidor y en mensajes de otros. */
+  onReport?: () => void
   onClose: () => void
 }
 
@@ -43,6 +45,7 @@ export default function MessageActionsModal({
   onDelete,
   canPin = false,
   onTogglePin,
+  onReport,
   onClose,
 }: MessageActionsModalProps) {
   const styles = useStyles()
@@ -52,8 +55,10 @@ export default function MessageActionsModal({
   const categoryOffsets = useRef<Record<string, number>>({})
 
   const isPickerOpen = visible && showPicker
-  const serverEmojis = useServerEmojisQuery(isPickerOpen && serverId ? serverId : null).data?.emojis ?? []
-  const categories = EMOJI_CATEGORIES.filter(cat => !cat.isPlaceholder || serverEmojis.length > 0)
+  const customEmojis = useUsableServerEmojis(isPickerOpen && serverId ? serverId : null)
+  const categories = EMOJI_CATEGORIES.filter(
+    cat => !cat.isPlaceholder || customEmojis.groups.some(group => group.emojis.length > 0),
+  )
   const handleClose = () => {
     setShowPicker(false)
     onClose()
@@ -124,27 +129,14 @@ export default function MessageActionsModal({
                     {cat.name}
                   </Text>
                   {cat.isPlaceholder ? (
-                    <View style={styles.emojiGrid}>
-                      {serverEmojis.map(emoji => (
-                        <Pressable
-                          key={emoji.id}
-                          style={styles.gridEmojiButton}
-                          onPress={() => {
-                            onToggleReaction?.(message.id, `:${emoji.name}:`, {
-                              id: emoji.id,
-                              name: emoji.name,
-                              imageUrl: emoji.imageUrl,
-                              animated: emoji.animated,
-                            })
-                            handleClose()
-                          }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`:${emoji.name}:`}
-                        >
-                          <Image source={remoteImage(emoji.imageUrl)} style={styles.gridEmojiImage} accessibilityIgnoresInvertColors />
-                        </Pressable>
-                      ))}
-                    </View>
+                    <ServerEmojiGroups
+                      groups={customEmojis.groups}
+                      premium={customEmojis.premium}
+                      onPick={custom => {
+                        onToggleReaction?.(message.id, `:${custom.name}:`, custom)
+                        handleClose()
+                      }}
+                    />
                   ) : (
                     <View style={styles.emojiGrid}>
                       {cat.emojis.map(emoji => (
@@ -262,6 +254,18 @@ export default function MessageActionsModal({
                 </ActionLink>
               )}
 
+              {onReport && !isAuthor && (
+                <ActionLink
+                  size="bodySmall"
+                  onPress={() => {
+                    handleClose()
+                    onReport()
+                  }}
+                >
+                  reportar mensaje
+                </ActionLink>
+              )}
+
               {canDelete && (
                 <ActionLink
                   size="bodySmall"
@@ -369,7 +373,6 @@ const useStyles = makeStyles(t => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gridEmojiImage: { width: 28, height: 28 },
   gridEmojiText: {
     fontSize: 24,
     lineHeight: 32,

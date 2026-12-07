@@ -7,7 +7,7 @@ Es una app aparte de la web, en el mismo monorepo:
 - **Comparte** con la web `@discordia/core` (rol del token, cliente de la API) y `@discordia/tokens`, además del catálogo de componentes de `apps/web/src/ui` (alias `@web`, en `vite.config.ts` y `tsconfig.json`). Por eso tiene la misma estética.
 - **Tiene propio** su login (aplicación de Auth0 aparte), su dominio y su proyecto de Cloudflare Pages.
 
-Las decisiones de seguridad están en [`Gateway/docs/ADR-002-Rol-Staff-Backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-Rol-Staff-Backoffice.md).
+Las decisiones de seguridad están en [`Gateway/docs/ADR-002-rol-staff-backoffice.md`](https://github.com/discordia-g12/Gateway/blob/develop/docs/ADR-002-rol-staff-backoffice.md).
 
 ## Estado
 
@@ -15,7 +15,7 @@ Las decisiones de seguridad están en [`Gateway/docs/ADR-002-Rol-Staff-Backoffic
 |---------|-----|----------------------|--------|
 | Usuarios | `/usuarios` | Listado con filtros, suspender, reactivar | **Funciona** (Auth-User `/api/v1/admin/users`): listado paginado con búsqueda por email, @usuario o nombre y filtro por estado; suspender y reactivar con confirmación, también desde cada fila |
 | Servidores | `/servidores` | Listado, suspender (y levantar), eliminar | Listado (búsqueda por nombre o id, filtro de estado, muestra el id), suspender por id, levantar y eliminar por id: listo (Server-Roles `/api/v1/admin/servers`) |
-| Expedientes | `/expedientes` | Expediente de usuario o servidor | Próximamente |
+| Expedientes | `/expedientes` | Expediente de usuario o servidor | **Funciona** (Notification-Audit-Metrics `GET /api/v1/admin/cases/...`, ADR-009): se busca con los listados de usuarios y servidores; muestra cuenta, servidores, actividad de los últimos 30 días y moderación, y permite suspender, reactivar, levantar o eliminar desde ahí. También los reportes de los miembros (recibidos por el usuario o hechos en el servidor), con motivo, estado y la copia del mensaje |
 | Métricas | `/metricas` | Métricas globales de la plataforma | **Funciona** (Notification-Audit-Metrics `GET /api/v1/admin/metrics`): usuarios activos, servidores creados y mensajes enviados en los últimos 7, 30 o 90 días o un rango de hasta 366 días; un dato que falta (servicio caído) dice "sin datos" |
 | Estado | `/estado` | Estado de la plataforma e incidentes | Estado de los servicios funciona (`GET /api/v1/admin/status`, cada 30 s); incidentes, próximamente |
 | Observabilidad | `/observabilidad` | Links a Grafana | Funciona |
@@ -48,7 +48,7 @@ Otros comandos: `npm test -w @discordia/backoffice`, `npm run typecheck -w @disc
 
 ## Acceso
 
-1. **Login.** El mismo acceso que la web ([ADR-03](../../docs/ADR-03-Login-Backoffice.md)): email y contraseña en el formulario propio (grant *password-realm*) o Google, con una aplicación de Auth0 propia. La Action de login (`Gateway/auth0/post-login-action.js`) rechaza ahí a quien no es staff, así que un usuario común no obtiene un token para el backoffice.
+1. **Login.** El mismo acceso que la web ([ADR-003](../../docs/ADR-003-login-backoffice.md)): email y contraseña en el formulario propio (grant *password-realm*) o Google, con una aplicación de Auth0 propia. La Action de login (`Gateway/auth0/post-login-action.js`) rechaza ahí a quien no es staff, así que un usuario común no obtiene un token para el backoffice.
 2. **2FA.** Si la cuenta tiene activa la 2FA de Discordia (se activa desde los ajustes de la web), se pide el código antes de mostrar el backoffice. Si no se puede consultar, no se entra.
 3. **Token.** Se guarda solo en memoria. Con contraseña, al recargar se vuelve a pedir. Con Google, al recargar se renueva con la sesión de Auth0; si el navegador bloquea esa cookie, se vuelve a tocar Google y la redirección vuelve sin pedir nada.
 4. **Rol.** Con el token, el backoffice lee el rol del claim `https://discordia.app/role`. Si no es `staff`, muestra "Esta cuenta no es staff" y no muestra nada más.

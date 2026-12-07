@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
   formatPoints,
   formatPrice,
@@ -9,8 +9,9 @@ import {
   type PointMovement,
   type PointPackage,
 } from '@discordia/core';
-import { ActionLink, BlockButton, Skeleton, UnderlineInput } from '../../../ui';
+import { ActionLink, BlockButton, Skeleton } from '../../../ui';
 import { Feedback, SettingsCell } from '../SettingsScreen';
+import { goToCheckout, useCheckoutReturn } from './checkoutReturn';
 import styles from './UserSettingsScreen.module.css';
 
 const HISTORY_LIMIT = 10;
@@ -27,33 +28,31 @@ function movementDate(iso: string): string {
 }
 
 /**
- * Puntos (historia Comprar puntos): saldo, paquetes e historial. El pago va por la pasarela simulada de Payments
- * (ADR-001 §2.5): no se cobra dinero real.
+ * Puntos (historia Comprar puntos): saldo, paquetes e historial. Se paga en Mercado Pago (ADR-012 de Payments, con
+ * usuarios de prueba: no se mueve dinero real) y al volver se sigue el pago hasta que se acredita.
  */
 export function PointsCell() {
   const packages = usePointPackagesQuery();
   const wallet = useWalletQuery(HISTORY_LIMIT);
   const purchase = usePurchasePoints();
   const [selected, setSelected] = useState<PointPackage | null>(null);
-  const [cardNumber, setCardNumber] = useState('');
   const [feedback, setFeedback] = useState<{ tone: 'default' | 'error'; text: string } | null>(null);
+  const returned = useCheckoutReturn('points');
 
   const choose = (pack: PointPackage) => {
     setSelected(pack);
     setFeedback(null);
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const pay = () => {
     if (!selected) return;
     setFeedback(null);
     purchase.mutate(
-      { packageId: selected.id, cardNumber },
+      { packageId: selected.id },
       {
-        onSuccess: ({ purchase: done, balance }) => {
-          setFeedback({ tone: 'default', text: `Se acreditaron ${formatPoints(done.points)} puntos. Saldo: ${formatPoints(balance)}.` });
-          setSelected(null);
-          setCardNumber('');
+        onSuccess: ({ checkoutUrl }) => {
+          if (checkoutUrl) goToCheckout(checkoutUrl);
+          else setFeedback({ tone: 'default', text: 'Esa compra ya se cerró. Revisá el historial.' });
         },
         onError: (err) => setFeedback({ tone: 'error', text: purchaseErrorMessage(err) }),
       }
@@ -93,32 +92,24 @@ export function PointsCell() {
       )}
 
       {selected && (
-        <form className={styles.form} onSubmit={submit} noValidate aria-label="Pagar paquete de puntos">
+        <div className={styles.form} role="group" aria-label="Pagar paquete de puntos">
           <p className={styles.planTitle}>
             {formatPoints(selected.points)} puntos · {formatPrice(selected.priceCents, selected.currency)}/
           </p>
-          <UnderlineInput
-            label="número de tarjeta"
-            inputMode="numeric"
-            autoComplete="cc-number"
-            placeholder="4242 4242 4242 4242"
-            value={cardNumber}
-            onChange={(e) => setCardNumber(e.target.value)}
-          />
           <p className={styles.note}>
-            / Pasarela de prueba: 4242 4242 4242 4242 se aprueba; 4000 0000 0000 0002 se rechaza. No se cobra dinero
-            real.
+            / Se paga en Mercado Pago, en pesos, con una cuenta de prueba: no se cobra dinero real.
           </p>
           <div className={styles.packAction}>
-            <BlockButton type="submit" loading={purchase.isPending} disabled={cardNumber.replace(/\D/g, '').length < 12}>
-              Pagar
+            <BlockButton onPress={pay} loading={purchase.isPending}>
+              Pagar con Mercado Pago
             </BlockButton>
             <ActionLink onPress={() => setSelected(null)} disabled={purchase.isPending}>
               cancelar
             </ActionLink>
           </div>
-        </form>
+        </div>
       )}
+      {returned && <Feedback tone={returned.tone}>/ {returned.text}</Feedback>}
       {feedback && <Feedback tone={feedback.tone}>/ {feedback.text}</Feedback>}
 
       <p className={styles.planTitle}>historial/</p>

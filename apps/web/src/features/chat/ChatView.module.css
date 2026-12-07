@@ -709,11 +709,20 @@
   cursor: pointer;
 }
 
+.emoji:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .emojiSuggestion {
   width: 20px;
   height: 20px;
   object-fit: contain;
   flex: none;
+  /* Un emoji Unicode ocupa lo mismo que la imagen de uno personalizado */
+  font-size: 18px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .emojiImage {

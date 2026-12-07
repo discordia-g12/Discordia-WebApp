@@ -8,7 +8,7 @@ import { TwoFactorCodeError, authErrorDescription, authErrorMessage, isAccessDen
 /**
  * Sesión del backoffice. Solo con el rol "staff" (claim https://discordia.app/role del access token) se
  * muestra el backoffice. Es una decisión de interfaz: los datos y las acciones los vuelve a autorizar Kong
- * con validate("staff") y cada servicio (Gateway/docs/ADR-002-Rol-Staff-Backoffice.md).
+ * con validate("staff") y cada servicio (Gateway/docs/ADR-002-rol-staff-backoffice.md).
  *
  *   loading     verificando la sesión
  *   signed_out  sin sesión: el formulario para entrar (email y contraseña, o Google)

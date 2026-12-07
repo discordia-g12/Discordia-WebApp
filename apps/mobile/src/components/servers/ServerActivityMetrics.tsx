@@ -159,7 +159,7 @@ export function ServerActivityMetrics({ serverId, serverName = 'servidor' }: Ser
 
   const { data, isLoading, isError, error, refetch } = useServerActivityMetricsQuery(serverId, { days })
 
-  // Exportar a CSV (ADR-06 de Notification-Audit-Metrics): se confirma el período y se comparte el archivo
+  // Exportar a CSV (ADR-006 de Notification-Audit-Metrics): se confirma el período y se comparte el archivo
   const [exportConfirmOpen, setExportConfirmOpen] = useState(false)
   const [shareError, setShareError] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)

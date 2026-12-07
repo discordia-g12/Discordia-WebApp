@@ -105,7 +105,7 @@ export async function getPublicPlatformStatus(): Promise<PublicPlatformStatus> {
 /**
  * Estado público e incidentes activos para los usuarios con sesión. Se pide cada 60 s solo con la pestaña
  * visible (React Query pausa el intervalo en segundo plano) y otra vez al volver a la pestaña, así un incidente
- * nuevo o resuelto se ve en menos de un minuto sin WebSocket (ADR-03 de Notification-Audit).
+ * nuevo o resuelto se ve en menos de un minuto sin WebSocket (ADR-003 de Notification-Audit).
  */
 export function usePublicPlatformStatus({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({

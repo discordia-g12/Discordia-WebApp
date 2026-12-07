@@ -6,6 +6,9 @@ import {
   resolveAttachmentUrl,
   formatAttachmentSize,
   ATTACHMENT_MAX_BYTES,
+  BOOSTED_ATTACHMENT_MAX_BYTES,
+  PREMIUM_ATTACHMENT_MAX_BYTES,
+  attachmentLimitFor,
 } from '../attachments';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -43,6 +46,41 @@ describe('attachments api', () => {
         size: ATTACHMENT_MAX_BYTES + 1,
       });
       expect(err).toBe('El archivo supera el tamaño máximo permitido de 10 MB.');
+    });
+
+    it('con nivel 2 de mejoras el límite es 25 MB, igual que Chat-Engine', () => {
+      expect([0, 1, 2, 3].map((level) => attachmentLimitFor(level))).toEqual([
+        ATTACHMENT_MAX_BYTES,
+        ATTACHMENT_MAX_BYTES,
+        BOOSTED_ATTACHMENT_MAX_BYTES,
+        BOOSTED_ATTACHMENT_MAX_BYTES,
+      ]);
+      const twelveMb = { name: 'video.zip', type: 'application/zip', size: 12 * 1024 * 1024 };
+      expect(validateAttachmentFile(twelveMb, attachmentLimitFor(2))).toBeNull();
+      expect(validateAttachmentFile(twelveMb)).toBe('El archivo supera el tamaño máximo permitido de 10 MB.');
+      expect(
+        validateAttachmentFile({ ...twelveMb, size: BOOSTED_ATTACHMENT_MAX_BYTES + 1 }, attachmentLimitFor(2))
+      ).toBe('El archivo supera el tamaño máximo permitido de 25 MB.');
+    });
+
+    it('con Premium el límite es 50 MB en cualquier canal o DM, aunque el servidor no tenga mejoras', () => {
+      const thirtyMb = { name: 'grande.zip', type: 'application/zip', size: 30 * 1024 * 1024 };
+      expect([0, 2].map((level) => attachmentLimitFor(level, true))).toEqual([
+        PREMIUM_ATTACHMENT_MAX_BYTES,
+        PREMIUM_ATTACHMENT_MAX_BYTES,
+      ]);
+      expect(validateAttachmentFile(thirtyMb, attachmentLimitFor(0, true))).toBeNull();
+      expect(validateAttachmentFile({ ...thirtyMb, size: PREMIUM_ATTACHMENT_MAX_BYTES + 1 }, attachmentLimitFor(0, true))).toBe(
+        'El archivo supera el tamaño máximo permitido de 50 MB.'
+      );
+    });
+
+    it('la extensión y el tipo tienen que estar los dos permitidos (sin tipo, decide la extensión)', () => {
+      const notAllowed = 'Formato de archivo no permitido. Usá imágenes (JPG, PNG, WebP, GIF) o documentos (PDF, TXT, ZIP).';
+      // Extensión permitida con un tipo que no lo es, y al revés
+      expect(validateAttachmentFile({ name: 'pagina.txt', type: 'text/html', size: 10 })).toBe(notAllowed);
+      expect(validateAttachmentFile({ name: 'script.sh', type: 'text/plain', size: 10 })).toBe(notAllowed);
+      expect(validateAttachmentFile({ name: 'archivo.zip', type: '', size: 10 })).toBeNull();
     });
   });
 

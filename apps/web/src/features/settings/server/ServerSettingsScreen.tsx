@@ -26,6 +26,7 @@ import {
   useDeleteCategoryMutation,
   useDeleteChannelMutation,
   useServerBoostQuery,
+  readFileHead,
 } from '@discordia/core';
 import type { MemberActions, OverrideState, ServerEmoji } from '@discordia/core';
 import type { Category, Channel, ChannelType, Role, Server, ServerMember } from '../../../types';
@@ -44,9 +45,20 @@ import { ServerActivityMetrics } from '../../servers/ServerActivityMetrics';
 import { AuditLogViewer } from './audit';
 import { BoostCells } from './BoostCells';
 import { VanityInviteCell } from './VanityInviteCell';
+import { ReportsQueue } from './ReportsQueue';
 import styles from './ServerSettingsScreen.module.css';
 
-type Section = 'overview' | 'roles' | 'members' | 'bans' | 'channels' | 'moderation' | 'notifications' | 'emojis' | 'boost';
+type Section =
+  | 'overview'
+  | 'roles'
+  | 'members'
+  | 'bans'
+  | 'channels'
+  | 'moderation'
+  | 'reports'
+  | 'notifications'
+  | 'emojis'
+  | 'boost';
 
 const SECTIONS: SettingsSection<Section>[] = [
   { id: 'overview', label: 'Resumen', items: ['Ícono', 'Banner', 'Nombre y descripción', 'Números', 'Actividad del servidor', 'Crecimiento de miembros'] },
@@ -54,7 +66,8 @@ const SECTIONS: SettingsSection<Section>[] = [
   { id: 'members', label: 'Miembros', items: ['Asignar roles', 'Silenciar', 'Expulsar', 'Banear'] },
   { id: 'bans', label: 'Baneos', items: ['Usuarios baneados', 'Revocar'] },
   { id: 'channels', label: 'Canales', items: ['Crear canal', 'Canales por categoría'] },
-  { id: 'moderation', label: 'Moderación', items: ['Filtros', 'Palabras bloqueadas', 'Registro de auditoría'] },
+  { id: 'moderation', label: 'Moderación', items: ['Palabras bloqueadas', 'Registro de auditoría'] },
+  { id: 'reports', label: 'Reportes', items: ['Reportes de los miembros', 'Resolver', 'Descartar'] },
   { id: 'notifications', label: 'Notificación', items: ['Frecuencia', 'Silenciar servidor'] },
   { id: 'emojis', label: 'Emojis', items: ['Emojis del servidor'] },
   { id: 'boost', label: 'Mejoras', items: ['Nivel', 'Ventajas', 'Invitación personalizada'] },
@@ -72,8 +85,7 @@ export interface ServerSettingsScreenProps extends ServerSettingsProps {
  * Ajustes del servidor del rediseño, sobre SettingsScreen (mismo esqueleto que los de usuario,
  * sección 3 de docs/TODO-REDISENO.md). Roles, miembros (con expulsar y silenciar), baneos y canales van
  * contra el backend (hooks de core), igual que la identidad del servidor (ícono, banner, nombre y descripción).
- * Lo que el backend todavía no guarda (moderación) se muestra deshabilitado
- * con "próximamente". RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
+ * RESUMEN solo lo ven el dueño y quien tiene Gestionar servidor o Administrador.
  */
 export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, ...props }: ServerSettingsScreenProps) {
   const s = useServerSettingsState(props);
@@ -81,7 +93,17 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
   // Solo las secciones y acciones que el usuario puede usar (el backend las vuelve a chequear)
   const server = props.server ?? s.serverState;
   const sections = SECTIONS.filter((sec) => canSeeSettingsSection(server, s.user.id, sec.id));
-  const [section, setSection] = useState<Section>(sections[0]?.id ?? 'notifications');
+  // Abrir en una sección pedida (el aviso de un reporte abre "reportes"), si el usuario la puede ver
+  const requestedSection = useUIStore((st) => st.serverSettingsSection);
+  const canSeeRequested = requestedSection !== null && sections.some((sec) => sec.id === requestedSection);
+  const [section, setSection] = useState<Section>(
+    canSeeRequested ? requestedSection : (sections[0]?.id ?? 'notifications')
+  );
+  useEffect(() => {
+    if (requestedSection === null) return;
+    if (canSeeRequested) setSection(requestedSection);
+    useUIStore.setState({ serverSettingsSection: null });
+  }, [requestedSection, canSeeRequested]);
   const memberActions = memberActionsIn(server, s.user.id);
 
   const actions = [
@@ -122,11 +144,22 @@ export function ServerSettingsScreen({ onInvite, onDeleteServer, onLeaveServer, 
       {/* El servidor de las props (no el estado local): se actualiza cuando el backend confirma */}
       {section === 'channels' && props.server && <ChannelsSection server={props.server} />}
       {section === 'moderation' && <ModerationSection s={s} />}
+      {section === 'reports' && (
+        <SettingsCell title="Reportes" wide>
+          <ReportsQueue serverId={s.serverState.id} channelName={(id) => channelNameIn(server, id)} />
+        </SettingsCell>
+      )}
       {section === 'notifications' && <NotificationsSection serverId={s.serverState.id} />}
       {section === 'emojis' && <EmojisSection serverId={s.serverState.id} />}
       {section === 'boost' && <BoostSection s={s} server={server} />}
     </SettingsScreen>
   );
+}
+
+/** Nombre de un canal del servidor (en una categoría o suelto), para la cola de reportes. */
+function channelNameIn(server: Server, channelId: string): string | undefined {
+  const channels = [...(server.channels ?? []), ...(server.categories ?? []).flatMap((category) => category.channels)];
+  return channels.find((channel) => channel.id === channelId)?.name;
 }
 
 /** Subir un archivo con una acción de texto (_cambiar ícono, _subir emoji). */
@@ -1082,21 +1115,8 @@ function ChannelsSection({ server }: { server: Server }) {
 // ==========================================
 
 function ModerationSection({ s }: { s: ServerSettingsState }) {
-  const filters = [
-    { title: 'Filtro de contenido explícito', description: 'Revisa las imágenes de todos los miembros.', checked: s.explicitFilter, set: s.setExplicitFilter },
-    { title: 'Filtro de spam', description: 'Frena mensajes repetidos y enlaces sospechosos.', checked: s.spamFilter, set: s.setSpamFilter },
-    { title: 'Email verificado', description: 'Para escribir hay que tener el email verificado.', checked: s.requireEmail, set: s.setRequireEmail },
-    { title: 'Dos factores para moderar', description: 'Quien modera necesita tener activados los dos factores.', checked: s.require2FA, set: s.setRequire2FA },
-  ];
   return (
     <>
-      <SettingsCell title="Filtros" soon>
-        {filters.map((f) => (
-          <SettingsRow key={f.title} title={f.title} description={f.description}>
-            <Switch label={f.title} checked={f.checked} onChange={f.set} />
-          </SettingsRow>
-        ))}
-      </SettingsCell>
       <BannedWordsCell serverId={s.serverState.id} />
       <SettingsCell title="Registro de auditoría" wide>
         <AuditLogViewer serverId={s.serverState.id} />
@@ -1243,12 +1263,14 @@ function EmojisSection({ serverId }: { serverId: string }) {
     };
   }, [previewUri]);
 
-  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // Permite volver a elegir el mismo archivo
     event.target.value = '';
     if (!file) return;
-    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file) });
+    // Los primeros bytes, para revisar que sea de verdad PNG, WebP o GIF. Si no se pueden leer, revisa el backend
+    const head = await readFileHead(file).catch(() => undefined);
+    e.chooseImage({ file, fileName: file.name, type: file.type, size: file.size, previewUri: URL.createObjectURL(file), head });
   };
 
   const counter = e.emojisQuery.isSuccess ? ` — ${e.emojis.length} / ${e.limit}` : '';

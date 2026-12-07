@@ -4,12 +4,14 @@ import {
   useMutualServersQuery,
   usePresenceQuery,
   usePublicProfileQuery,
+  useUserPremiumQuery,
   type PublicProfile,
 } from '@discordia/core';
 import { ActionLink, EmptyState, Modal, ModalActions, ServerIcon, Skeleton, SquareAvatar } from '../../ui';
 import { openDirectChat } from '../friends/openDirectChat';
 import { profileToUser } from '../friends/profileUser';
 import { relationshipLinks, useRelationshipActions } from '../friends/useRelationshipActions';
+import { PremiumBadge } from './PremiumBadge';
 import styles from './UserProfileModal.module.css';
 
 export interface UserProfileModalProps {
@@ -17,6 +19,11 @@ export interface UserProfileModalProps {
   currentUserId?: string;
   onClose: () => void;
   onEditProfile?: () => void;
+  /**
+   * Reportar a este usuario a los moderadores del servidor abierto (historia #62). Solo se pasa adentro de un
+   * servidor: en el inicio no hay a quién reportarlo. Recibe el id con el que se abrió y el nombre a mostrar.
+   */
+  onReport?: (userId: string, displayName: string) => void;
 }
 
 /**
@@ -24,7 +31,7 @@ export interface UserProfileModalProps {
  * el estado con barra final, la bio, desde cuándo está, los servidores en común y las acciones. Suspendido o
  * inexistente: "perfil no disponible", igual en los dos casos.
  */
-export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile }: UserProfileModalProps) {
+export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile, onReport }: UserProfileModalProps) {
   const { data: profile, isLoading, error, refetch } = usePublicProfileQuery(userId);
 
   if (isLoading) {
@@ -59,6 +66,7 @@ export function UserProfileModal({ userId, currentUserId, onClose, onEditProfile
       isSelf={userId === currentUserId}
       onClose={onClose}
       onEditProfile={onEditProfile}
+      onReport={onReport}
     />
   );
 }
@@ -69,6 +77,7 @@ function LoadedProfile({
   isSelf,
   onClose,
   onEditProfile,
+  onReport,
 }: {
   /** El id con el que se abrió: los miembros están guardados con el `sub` crudo, que puede no ser el canónico. */
   openedId: string;
@@ -76,9 +85,12 @@ function LoadedProfile({
   isSelf: boolean;
   onClose: () => void;
   onEditProfile?: () => void;
+  onReport?: (userId: string, displayName: string) => void;
 }) {
   const relationship = useRelationshipActions();
   const { data: presence } = usePresenceQuery([profile.id]);
+  // Payments guarda Premium con el `sub` del token, que es el id con el que se abrió
+  const { data: premium } = useUserPremiumQuery(openedId);
   const user = profileToUser(profile, presence);
   const can = dmActions({ relationship: profile.relationship });
   const since = new Date(profile.createdAt).toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -96,6 +108,7 @@ function LoadedProfile({
           <SquareAvatar user={user} size={80} status={user.status} />
         </div>
         <p className={styles.status}>{user.customStatus || (user.status === 'online' ? 'Conectado' : 'Desconectado')}/</p>
+        {premium?.premium && <PremiumBadge className={styles.premium} />}
       </div>
 
       <section className={styles.section} aria-label="Sobre mí">
@@ -121,6 +134,7 @@ function LoadedProfile({
                 {label}
               </ActionLink>
             ))}
+            {onReport && <ActionLink onPress={() => onReport(openedId, user.displayName)}>reportar</ActionLink>}
           </span>
         )}
       </ModalActions>

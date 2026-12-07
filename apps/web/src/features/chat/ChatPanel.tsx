@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import {
+  attachmentLimitFor,
   canInChannel,
   canPinMessages,
   useAutoMarkChannelRead,
   useChannelMessagesQuery,
+  useMySubscriptionQuery,
   usePinnedMessagesQuery,
   useRolesQuery,
 } from '@discordia/core';
@@ -30,6 +32,7 @@ export function ChatPanel() {
   const isMemberListOpen = useUIStore((s) => (compact ? s.isMemberOverlayOpen : s.isMemberListOpen));
   const toggleMemberList = useUIStore((s) => s.toggleMemberList);
   const setActiveModal = useUIStore((s) => s.setActiveModal);
+  const pendingJump = useUIStore((s) => s.pendingJump);
   const currentUser = useCurrentUser();
   const { usersMap } = useUsers();
   const channelId = selectedServerId !== 'home' ? selectedChannelId : null;
@@ -44,6 +47,8 @@ export function ChatPanel() {
     : true;
   const { data: realMessages, isLoading, hasOlder, isFetchingOlder, fetchOlder, loadUntil } = useChannelMessagesQuery(channelId);
   const { data: pinnedMessages } = usePinnedMessagesQuery(channelId);
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium: adjuntos de 50 MB
+  const premium = Boolean(useMySubscriptionQuery().data);
 
   // Menciones: miembros (con su perfil si ya llegó), roles del servidor y si puede usar @everyone y roles
   const memberUsers = useServerMemberUsers();
@@ -97,7 +102,10 @@ export function ChatPanel() {
       onPinMessage={actions.togglePin}
       pinnedMessages={pinnedMessages ?? []}
       canPinMessages={canPinMessages({ isDirect: false, canManageMessages })}
+      attachmentMaxBytes={attachmentLimitFor(currentServer?.boostLevel ?? 0, premium)}
       onLoadUntilMessage={loadUntil}
+      jumpToMessageId={pendingJump?.channelId === channelId ? pendingJump.messageId : null}
+      onJumpHandled={() => useUIStore.getState().setPendingJump(null)}
       onOpenUserProfile={openUserProfile}
       onOpenThread={
         channelId

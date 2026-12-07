@@ -27,6 +27,23 @@ const TOKEN_SOURCE = `<(a?):([A-Za-z0-9_]{2,32}):(${UUID})>`;
 // Los que se vieron: para dibujar al instante un mensaje propio antes de que Chat devuelva su copia
 const known = new Map<string, MessageEmoji>();
 
+/**
+ * Lo que decide Server-Roles al usar un emoji (ADR-011 de Payments): sin Premium, solo los del servidor del canal
+ * que no son animados; con Premium, todos los de cualquier servidor del que es miembro. `groups` va con el servidor
+ * del canal primero (y los demás solo con Premium).
+ */
+export function isEmojiLocked(emoji: { animated: boolean }, premium: boolean): boolean {
+  return emoji.animated && !premium;
+}
+
+/** Los emojis que se pueden usar, en orden: con dos del mismo nombre, gana el del servidor del canal. */
+export function usableCustomEmojis(
+  groups: ReadonlyArray<{ emojis: ReadonlyArray<CustomReactionEmoji> }>,
+  premium: boolean
+): CustomReactionEmoji[] {
+  return groups.flatMap((group) => group.emojis.filter((emoji) => !isEmojiLocked(emoji, premium)));
+}
+
 /** Recuerda emojis ya vistos (los que trae un mensaje, o el que acaba de elegir el usuario). */
 export function rememberCustomEmojis(emojis: ReadonlyArray<MessageEmoji | CustomReactionEmoji> | undefined): void {
   for (const emoji of emojis ?? []) {

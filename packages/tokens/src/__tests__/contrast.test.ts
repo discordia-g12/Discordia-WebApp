@@ -44,6 +44,13 @@ describe.each<ColorScheme>(['light', 'dark'])('contraste WCAG AA (%s)', (scheme)
     }
   });
 
+  it('la insignia de Premium se lee (4.5:1) y su borde se distingue del fondo (3:1)', () => {
+    expect(contrast(c.onPremium, c.premium)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of backgrounds(scheme)) {
+      expect(contrast(c.premiumLine, bg), `${c.premiumLine} sobre ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('el indicador de quién habla se distingue del fondo (3:1, componente no textual)', () => {
     for (const bg of backgrounds(scheme)) {
       expect(contrast(c.speaking, bg), `${c.speaking} sobre ${bg}`).toBeGreaterThanOrEqual(3);

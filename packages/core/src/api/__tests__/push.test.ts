@@ -86,3 +86,15 @@ describe('pushDataToDestination', () => {
     expect(pushDataToDestination({ foo: 1 }, [])).toBeNull();
   });
 });
+
+describe('push de un reporte', () => {
+  it('se acepta sin canal (reporte de un usuario) y va a la cola de reportes', () => {
+    const report = { ...data, reason: 'report', channelId: '', messageId: 'r1' };
+    expect(parsePushData(report)).toEqual({ ...report, threadId: null });
+    expect(pushDataToDestination(report, [])).toEqual({ kind: 'reports', serverId: 's1', reportId: 'r1' });
+  });
+
+  it('los demás motivos siguen pidiendo canal', () => {
+    expect(parsePushData({ ...data, channelId: '' })).toBeNull();
+  });
+});

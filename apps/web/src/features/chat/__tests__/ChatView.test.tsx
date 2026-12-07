@@ -62,6 +62,17 @@ describe('ChatView (rediseño)', () => {
     expect(screen.getByText('m!skip')).toBeTruthy();
   });
 
+  it('va al mensaje pedido (resultado de la búsqueda) recién cuando el canal cargó', () => {
+    const onJumpHandled = vi.fn();
+    const props = { channel, users, currentUserId: 'me', jumpToMessageId: 'm2', onJumpHandled };
+    const { rerender } = render(<ChatView {...props} messages={[]} isLoading />);
+    expect(onJumpHandled).not.toHaveBeenCalled();
+
+    rerender(<ChatView {...props} messages={MESSAGES} />);
+    expect(onJumpHandled).toHaveBeenCalled();
+    expect(document.querySelector('[data-message-id="m2"]')!.className).toContain('highlighted');
+  });
+
   it('muestra la respuesta con la cita y las reacciones, y alterna la reacción propia', () => {
     const onToggleReaction = vi.fn();
     render(<ChatView channel={channel} messages={MESSAGES} users={users} currentUserId="me" onToggleReaction={onToggleReaction} />);
@@ -726,5 +737,32 @@ describe('ChatView (rediseño)', () => {
       expect(screen.queryByRole('button', { name: 'Saludar a lbars' })).toBeNull();
     });
   });
-});
 
+  it('reporta un mensaje de otro desde "más" en un servidor; no ofrece reportar los propios ni en un DM', () => {
+    useUIStore.setState({ activeModal: null, reportTarget: null });
+    const serverChannel = { ...channel, serverId: 's1' } as Channel;
+    const { rerender } = render(<ChatView channel={serverChannel} messages={MESSAGES} users={users} currentUserId="me" />);
+
+    // m1 es de lbars: se puede reportar
+    fireEvent.click(screen.getAllByRole('button', { name: '_más' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'reportar mensaje' }));
+    expect(useUIStore.getState().activeModal).toBe('report');
+    expect(useUIStore.getState().reportTarget).toEqual({
+      serverId: 's1',
+      targetType: 'message',
+      messageId: 'm1',
+      label: 'el mensaje de lbars',
+      preview: 'm!skip',
+    });
+
+    // m2 es propio: no
+    useUIStore.setState({ activeModal: null, reportTarget: null });
+    fireEvent.click(screen.getAllByRole('button', { name: '_más' })[1]);
+    expect(screen.queryByRole('button', { name: 'reportar mensaje' })).toBeNull();
+
+    // Sin servidor (un DM) no hay moderadores a quienes reportar
+    rerender(<ChatView channel={channel} messages={MESSAGES} users={users} currentUserId="me" />);
+    fireEvent.click(screen.getAllByRole('button', { name: '_más' })[0]);
+    expect(screen.queryByRole('button', { name: 'reportar mensaje' })).toBeNull();
+  });
+});

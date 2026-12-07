@@ -1,6 +1,6 @@
 import type { Message } from '../types';
 
-/** Largo máximo del término que acepta Chat-Engine (ADR-04 de Chat-Engine-Service). */
+/** Largo máximo del término que acepta Chat-Engine (ADR-004 de Chat-Engine-Service). */
 export const MESSAGE_SEARCH_MAX_LENGTH = 100;
 
 /** Resultados por página. Chat-Engine acepta hasta 50. */

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Server, Channel, User, ChannelType } from '../../../types';
 import {
+  imageBlobContentError,
   imageFileError,
   serverBannerErrorMessage,
   serverIconErrorMessage,
@@ -69,12 +70,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
   const [newChannelType, setNewChannelType] = useState<ChannelType>('text');
   const [newChannelCategory, setNewChannelCategory] = useState(categories[0]?.id || 'cat-text');
 
-  // Moderation Tab States
-  const [explicitFilter, setExplicitFilter] = useState(true);
-  const [spamFilter, setSpamFilter] = useState(true);
-  const [requireEmail, setRequireEmail] = useState(true);
-  const [require2FA, setRequire2FA] = useState(false);
-
 
   // Mejoras: nivel, boostear y retirar son reales (BoostCells, Payments)
 
@@ -86,7 +81,9 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     if (!file || iconBusy) return;
 
     // Con nivel 1 de mejoras el ícono puede ser animado (GIF)
-    const error = imageFileError(file, { allowAnimated: serverState.boostLevel >= 1 });
+    const animated = { allowAnimated: serverState.boostLevel >= 1 };
+    // Tipo declarado y tamaño, y después el contenido real (sus primeros bytes)
+    const error = imageFileError(file, animated) ?? (await imageBlobContentError(file, animated));
     if (error) {
       setIconError(error);
       return;
@@ -124,7 +121,7 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     e.target.value = '';
     if (!file || bannerBusy) return;
 
-    const error = imageFileError(file);
+    const error = imageFileError(file) ?? (await imageBlobContentError(file));
     if (error) {
       setBannerError(error);
       return;
@@ -271,14 +268,6 @@ export function useServerSettingsState(props: ServerSettingsProps) {
     setNewChannelType,
     newChannelCategory,
     setNewChannelCategory,
-    explicitFilter,
-    setExplicitFilter,
-    spamFilter,
-    setSpamFilter,
-    requireEmail,
-    setRequireEmail,
-    require2FA,
-    setRequire2FA,
     handleIconUpload,
     handleRemoveIcon,
     iconBusy,

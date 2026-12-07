@@ -195,11 +195,6 @@
   cursor: default;
 }
 
-.soon {
-  font-size: var(--font-meta-size);
-  color: var(--color-text-muted);
-}
-
 /* ── Escritorio compacto (768–1199 px): como máximo tres columnas, para que las fichas no queden chiquitas ── */
 @media (min-width: 768px) and (max-width: 1199px) {
   .grid[data-columns='4'] {

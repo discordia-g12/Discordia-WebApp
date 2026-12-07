@@ -16,7 +16,7 @@ import {
  * /api/v1/admin/incidents: Kong exige el rol staff y el servicio lo vuelve a chequear (ADR-002 del Gateway).
  */
 
-/** Límites del backend (Notification-Audit, ADR-03). */
+/** Límites del backend (Notification-Audit, ADR-003). */
 export const INCIDENT_TITLE_MIN = 3;
 export const INCIDENT_TITLE_MAX = 120;
 export const INCIDENT_DESCRIPTION_MAX = 1000;

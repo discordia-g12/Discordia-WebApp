@@ -80,12 +80,7 @@ export function useUserSettingsState(props: UserSettingsProps) {
   const [showPasswords, setShowPasswords] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Premium Tab State
-  const [isPremium, setIsPremium] = useState<boolean>(baseUser.isPremium ?? true);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'paying' | 'success' | 'rejected'>('idle');
-
-  // Puntos: saldo, compra e historial reales (PointsCell, Payments)
+  // Premium y puntos son reales (PremiumCell y PointsCell, Payments)
 
   // Notificación, Voz y Experiencia (salvo el tema) son preferencias de este navegador: app/preferences.ts
 
@@ -246,22 +241,6 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setTimeout(() => setPasswordMsg(null), 3500);
   };
 
-  // Premium checkout simulation
-  const handleSubscribePremium = () => {
-    setPaymentStatus('paying');
-    setTimeout(() => {
-      setPaymentStatus('success');
-      setIsPremium(true);
-      setTimeout(() => setPaymentStatus('idle'), 3000);
-    }, 1200);
-  };
-
-  const handleCancelPremium = () => {
-    const confirmCancel = window.confirm('¿Cancelar tu suscripción a Discordia Premium?');
-    if (!confirmCancel) return;
-    setIsPremium(false);
-  };
-
   const copyBackupCodesToClipboard = () => {
     const codesToCopy = backupCodes.length > 0 ? backupCodes : BACKUP_CODES;
     navigator.clipboard.writeText(codesToCopy.join('\n'));
@@ -326,16 +305,8 @@ export function useUserSettingsState(props: UserSettingsProps) {
     setShowPasswords,
     passwordMsg,
     setPasswordMsg,
-    isPremium,
-    setIsPremium,
-    billingCycle,
-    setBillingCycle,
-    paymentStatus,
-    setPaymentStatus,
     handleSaveProfile,
     handleUpdatePassword,
-    handleSubscribePremium,
-    handleCancelPremium,
     copyBackupCodesToClipboard,
   };
 }

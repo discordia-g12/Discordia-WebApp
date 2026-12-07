@@ -3,7 +3,7 @@
  * exista, la función se ve con su forma final pero deshabilitada y con "próximamente". Al terminar una
  * etapa, se pasa a 'ready' acá y se conecta su hook de React Query.
  *
- * Cada endpoint nuevo sigue el checklist de Gateway/docs/ADR-002-Rol-Staff-Backoffice.md §4 (ruta de Kong
+ * Cada endpoint nuevo sigue el checklist de Gateway/docs/ADR-002-rol-staff-backoffice.md §4 (ruta de Kong
  * con validate("staff"), chequeo de rol en el servicio, auditoría y tests 401/403/200).
  */
 export type FeatureStatus = 'soon' | 'ready';
@@ -15,8 +15,8 @@ const FEATURES = {
   'servers.list': 'ready', // Ver listado de servidores de la plataforma (GET /api/v1/admin/servers, Server-Roles)
   'servers.suspend': 'ready', // Suspender servidor completo y levantar la suspensión (Server-Roles, ADR-002)
   'servers.delete': 'ready', // Eliminar servidor desde el backoffice (DELETE /api/v1/admin/servers/{id}, Server-Roles)
-  'cases.user': 'soon', // Ver expediente de investigación de un usuario
-  'cases.server': 'soon', // Ver expediente de investigación de un servidor
+  'cases.user': 'ready', // Ver expediente de investigación de un usuario (GET /api/v1/admin/cases/users/{id}, Notification, ADR-009)
+  'cases.server': 'ready', // Ver expediente de investigación de un servidor (GET /api/v1/admin/cases/servers/{id}, Notification)
   'metrics.global': 'ready', // Ver métricas globales de la plataforma (GET /api/v1/admin/metrics, Notification-Audit-Metrics)
   'status.services': 'ready', // Estado de cada servicio (GET /api/v1/admin/status, Notification)
   'status.incidents': 'ready', // Publicar, resolver y sugerir incidentes (/api/v1/admin/incidents, Notification)

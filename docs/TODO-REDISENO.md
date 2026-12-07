@@ -779,7 +779,7 @@ Cada sub-paso es un PR que no cambia el comportamiento: la app se ve y funciona 
       el tema: `initTheme`, `?tema=`, preferencia de ajustes) y los tokens y `base.css` van en `:root` sin
       `[data-ui]`. `index.css` quedó como reset. Quedan `#5865f2` solo como colores por defecto de datos
       del usuario (banner, paleta de roles) y en los datos de prueba.
-- [x] README de la WebApp y de mobile, ADR de diseño ([`ADR-02-Lenguaje-Visual.md`](ADR-02-Lenguaje-Visual.md))
+- [x] README de la WebApp y de mobile, ADR de diseño ([`ADR-002-lenguaje-visual.md`](ADR-002-lenguaje-visual.md))
       y capturas ([`capturas/`](capturas/), web en los dos temas y mobile web, con el modo mock y un backend
       falso). La guía de pruebas quedó sin el flag. Faltan capturas de la app nativa: se toman con el APK
       (ver el pendiente del paso 13).

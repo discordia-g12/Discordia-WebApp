@@ -6,9 +6,11 @@ import {
   useMutualServersQuery,
   usePresenceQuery,
   usePublicProfileQuery,
+  useUserPremiumQuery,
   type PublicProfile,
 } from '@discordia/core'
 import { useRelationshipActions } from '../../hooks/useRelationshipActions'
+import { PremiumBadge } from './PremiumBadge'
 import { makeStyles } from '../../theme'
 import { ActionLink, BlockButton, EmptyState, Modal, ServerIcon, Skeleton, SquareAvatar, Text } from '../../ui'
 
@@ -17,10 +19,12 @@ interface PublicProfileModalProps {
   userId: string | null
   onClose: () => void
   onMessage: (userId: string) => void
+  /** Reportar al usuario a los moderadores del servidor abierto (historia #62). Sin esto (fuera de un servidor), no se ofrece. */
+  onReport?: (userId: string, displayName: string) => void
 }
 
 /** Perfil público de otro usuario: nombre, foto, descripción, estado, servidores en común y lo que se puede hacer. */
-export default function PublicProfileModal({ userId, onClose, onMessage }: PublicProfileModalProps) {
+export default function PublicProfileModal({ userId, onClose, onMessage, onReport }: PublicProfileModalProps) {
   // El último abierto: mientras la cortina sube, el contenido sigue ahí
   const [shownId, setShownId] = useState(userId)
   if (userId && userId !== shownId) setShownId(userId)
@@ -29,12 +33,24 @@ export default function PublicProfileModal({ userId, onClose, onMessage }: Publi
 
   return (
     <Modal visible={!!userId} title={profile?.displayName ?? 'Perfil'} onClose={onClose}>
-      {shownId && <ProfileBody key={shownId} userId={shownId} onClose={onClose} onMessage={onMessage} />}
+      {shownId && <ProfileBody key={shownId} userId={shownId} onClose={onClose} onMessage={onMessage} onReport={onReport} />}
     </Modal>
   )
 }
 
-function ProfileBody({ userId, onClose, onMessage }: { userId: string; onClose: () => void; onMessage: (userId: string) => void }) {
+type ReportUser = (userId: string, displayName: string) => void
+
+function ProfileBody({
+  userId,
+  onClose,
+  onMessage,
+  onReport,
+}: {
+  userId: string
+  onClose: () => void
+  onMessage: (userId: string) => void
+  onReport?: ReportUser
+}) {
   const styles = useStyles()
   const profileQuery = usePublicProfileQuery(userId)
   const profile = profileQuery.data
@@ -51,7 +67,7 @@ function ProfileBody({ userId, onClose, onMessage }: { userId: string; onClose: 
     )
   }
 
-  return <ProfileDetails userId={userId} profile={profile} onClose={onClose} onMessage={onMessage} />
+  return <ProfileDetails userId={userId} profile={profile} onClose={onClose} onMessage={onMessage} onReport={onReport} />
 }
 
 function ProfileDetails({
@@ -59,16 +75,20 @@ function ProfileDetails({
   profile,
   onClose,
   onMessage,
+  onReport,
 }: {
   userId: string
   profile: PublicProfile
   onClose: () => void
   onMessage: (userId: string) => void
+  onReport?: ReportUser
 }) {
   const styles = useStyles()
   // Con el id con el que se abrió: los miembros están guardados con el `sub` crudo y un alias no pierde servidores
   const mutualServers = useMutualServersQuery(userId)
   const { data: presence } = usePresenceQuery([userId])
+  // Payments guarda Premium con el `sub` del token, que es el id con el que se abrió
+  const { data: premium } = useUserPremiumQuery(userId)
   const relation = useRelationshipActions(userId, profile)
   const actions = dmActions({ relationship: profile.relationship })
   const [confirming, setConfirming] = useState<'block' | 'remove' | null>(null)
@@ -86,6 +106,7 @@ function ProfileDetails({
             @{profile.username}
           </Text>
           {!!profile.customStatus && <Text variant="bodySmall">{profile.customStatus}</Text>}
+          {premium?.premium && <PremiumBadge />}
         </View>
       </View>
 
@@ -185,6 +206,16 @@ function ProfileDetails({
           {actions.canUnblock && (
             <ActionLink disabled={relation.busy} onPress={relation.unblock}>
               desbloquear
+            </ActionLink>
+          )}
+          {onReport && (
+            <ActionLink
+              onPress={() => {
+                onClose()
+                onReport(userId, profile.displayName || profile.username)
+              }}
+            >
+              reportar
             </ActionLink>
           )}
         </View>

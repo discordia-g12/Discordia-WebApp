@@ -6,7 +6,7 @@ import { useSession } from './session';
  * validate("staff") en las rutas de staff. En el cliente solo decide qué interfaz se ve: quien fuerce la
  * pantalla no obtiene nada, porque los datos y las acciones los vuelve a autorizar el Gateway.
  * El backoffice es una app aparte (apps/backoffice, backoffice.discordia.lol); la web solo muestra el link.
- * Reglas para los endpoints del backoffice: Gateway/docs/ADR-002-Rol-Staff-Backoffice.md.
+ * Reglas para los endpoints del backoffice: Gateway/docs/ADR-002-rol-staff-backoffice.md.
  */
 
 /** Staff de la plataforma: entra al backoffice. */

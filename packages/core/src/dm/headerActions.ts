@@ -61,7 +61,7 @@ export interface DmHeaderInput {
   inCallHere?: boolean;
   /** Mensajes fijados. `undefined`: la plataforma no tiene ese panel en el DM. */
   pinned?: { count: number; open: boolean };
-  /** Se ofrece buscar mensajes en la conversación (ADR-04 de Chat-Engine). */
+  /** Se ofrece buscar mensajes en la conversación (ADR-004 de Chat-Engine). */
   search?: boolean;
   /** Se ofrece abrir el perfil con un ícono. En mobile se abre tocando el nombre: false. */
   showProfile?: boolean;

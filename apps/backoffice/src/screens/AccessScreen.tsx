@@ -19,7 +19,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BAD_CREDENTIALS = 'El correo electrónico o la contraseña son incorrectos.';
 
 /**
- * Todo lo que se ve antes del backoffice, con el mismo acceso que la web (ADR-03): el formulario de campos
+ * Todo lo que se ve antes del backoffice, con el mismo acceso que la web (ADR-003): el formulario de campos
  * subrayados en la columna izquierda y la palabra gigante al pie, sobre el resplandor. Entrar con email y
  * contraseña o con Google; recuperar la contraseña; el código de la 2FA; sin permiso (la cuenta no es staff)
  * y error (con reintentar). Cada estado dice qué hacer, como pide la consigna para la capa de presentación.

@@ -2,13 +2,15 @@ import { api } from './client';
 
 /**
  * Por qué llegó el aviso. `message` es un mensaje cualquiera de un canal donde pediste nivel `all`. Uno por
- * usuario y mensaje: gana mention > dm > thread_reply > message.
+ * usuario y mensaje: gana mention > dm > thread_reply > message. `report`: un reporte nuevo de un servidor que
+ * moderás; ahí `messageId` es el id del reporte, `channelId` el canal del mensaje reportado ('' si se reportó a un
+ * usuario) y `preview` el motivo.
  */
-export type NotificationReason = 'mention' | 'dm' | 'thread_reply' | 'message';
+export type NotificationReason = 'mention' | 'dm' | 'thread_reply' | 'message' | 'report';
 export type NotificationLevel = 'all' | 'mentions' | 'none';
 export type NotificationScopeType = 'server' | 'channel' | 'thread';
 
-/** Un aviso de la bandeja (Notification-Service, ADR-07). */
+/** Un aviso de la bandeja (Notification-Service, ADR-007). */
 export interface AppNotification {
   id: string;
   reason: NotificationReason;

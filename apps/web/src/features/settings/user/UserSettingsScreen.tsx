@@ -7,9 +7,11 @@ import type { UserSettingsProps } from './useUserSettingsState';
 import { useUserSettingsState, type UserSettingsState } from './useUserSettingsState';
 import { useWebPushToggle } from './useWebPushToggle';
 import { PointsCell } from './PointsCell';
+import { PremiumCell } from './PremiumCell';
 import { CHAT_FONT_SIZE_MAX, CHAT_FONT_SIZE_MIN, usePreferences, type MessageMode } from '../../../app/preferences';
 import { useDesktopNotificationsToggle } from '../../notifications/useAppNotificationAlerts';
 import { canChooseAudioOutput, selectedDevice, useAudioDevices, useMicrophoneTest, type AudioDevice } from '../../voice/audioDevices';
+import { checkoutReturnId } from './checkoutReturn';
 import styles from './UserSettingsScreen.module.css';
 
 type Section = 'account' | 'notifications' | 'voice' | 'billing' | 'experience';
@@ -37,7 +39,8 @@ const STATUS_OPTIONS: { value: Status; label: string }[] = [
  */
 export function UserSettingsScreen(props: UserSettingsProps) {
   const s = useUserSettingsState(props);
-  const [section, setSection] = useState<Section>('account');
+  // Al volver de Mercado Pago (?payment=) abre en FACTURA, donde se muestra el resultado del pago
+  const [section, setSection] = useState<Section>(() => (checkoutReturnId() ? 'billing' : 'account'));
   const user = s.baseUser;
 
   return (
@@ -67,7 +70,7 @@ export function UserSettingsScreen(props: UserSettingsProps) {
       {section === 'account' && <AccountSection s={s} />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'voice' && <VoiceSection />}
-      {section === 'billing' && <BillingSection s={s} />}
+      {section === 'billing' && <BillingSection />}
       {section === 'experience' && <ExperienceSection />}
     </SettingsScreen>
   );
@@ -96,7 +99,6 @@ function AccountSection({ s }: { s: UserSettingsState }) {
 
       <SettingsCell title="Estado">
         <Choice label="Estado" options={STATUS_OPTIONS} value={s.status === 'offline' ? 'invisible' : s.status} onChange={s.setStatus} />
-        <p className={styles.note}>/ La presencia vale para esta sesión: todavía no se guarda en el servidor. El estado personalizado sí.</p>
         <UnderlineInput
           label="estado personalizado"
           value={s.customStatus}
@@ -282,7 +284,7 @@ function NotificationsSection() {
   );
 }
 
-/** Web Push (ADR-08): avisos del sistema con la pestaña cerrada o sin foco. Con la app a la vista avisa la bandeja. */
+/** Web Push (ADR-008): avisos del sistema con la pestaña cerrada o sin foco. Con la app a la vista avisa la bandeja. */
 function PushCell() {
   const push = useWebPushToggle();
   return (
@@ -412,52 +414,10 @@ function VoiceSection() {
 // FACTURA
 // ==========================================
 
-const PREMIUM_FEATURES = [
-  'video y pantalla compartida en 1080p a 60 FPS',
-  'adjuntos de hasta 50 MB (10 MB sin premium)',
-  '2 mejoras de servidor por mes',
-  'emojis propios en cualquier servidor o mensaje directo',
-  'insignia de premium y avatares animados',
-  'mensajes de hasta 4.000 caracteres',
-];
-
-
-function BillingSection({ s }: { s: UserSettingsState }) {
-  const price = s.billingCycle === 'monthly' ? '$9.99 por mes' : '$99.99 por año';
+function BillingSection() {
   return (
     <>
-      <SettingsCell title="Discordia Premium" soon>
-        <div>
-          <p className={styles.planTitle}>{s.isPremium ? 'suscripción activa/' : 'plan gratis/'}</p>
-          <p className={styles.note}>Más calidad, archivos más grandes y mejoras de servidor.</p>
-        </div>
-        <ul className={styles.features}>
-          {PREMIUM_FEATURES.map((f) => (
-            <li key={f}>/ {f}</li>
-          ))}
-        </ul>
-        {!s.isPremium && (
-          <Choice
-            label="Ciclo de facturación"
-            options={[
-              { value: 'monthly', label: 'mensual' },
-              { value: 'yearly', label: 'anual (16% menos)' },
-            ]}
-            value={s.billingCycle}
-            onChange={s.setBillingCycle}
-          />
-        )}
-        {s.isPremium ? (
-          <BlockButton tone="danger" onPress={s.handleCancelPremium}>
-            Cancelar premium
-          </BlockButton>
-        ) : (
-          <BlockButton onPress={s.handleSubscribePremium} loading={s.paymentStatus === 'paying'}>
-            {`Suscribirme · ${price}`}
-          </BlockButton>
-        )}
-      </SettingsCell>
-
+      <PremiumCell />
       <PointsCell />
     </>
   );

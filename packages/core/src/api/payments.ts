@@ -1,16 +1,23 @@
 /**
- * Payments: puntos y mejoras (boosts) de servidor. ADR-001 de Payments-Monetization-Service.
+ * Payments: puntos, mejoras (boosts) de servidor y Premium. ADRs en docs/ de Payments-Monetization-Service.
  *
  *   GET  /api/v1/points/packages            paquetes a la venta
- *   POST /api/v1/points/purchases           comprar (con Idempotency-Key)
+ *   POST /api/v1/points/purchases           comprar (con Idempotency-Key): devuelve el checkout de Mercado Pago
+ *   GET  /api/v1/payments/{id}              estado de un pago (al volver de Mercado Pago)
  *   GET  /api/v1/points/wallet              saldo e historial
  *   GET  /api/v1/boosts/servers/{id}        nivel, beneficios y progreso de un servidor
  *   POST /api/v1/boosts/servers/{id}        boostear (con Idempotency-Key)
  *   DELETE /api/v1/boosts/{boostId}         retirar un boost propio (sin reembolso)
  *   GET  /api/v1/boosts/mine                mis boosts vigentes
+ *   GET  /api/v1/payments/premium/plans                 planes de Premium
+ *   GET  /api/v1/payments/premium/subscription          mi suscripción
+ *   POST /api/v1/payments/premium/subscription          suscribirse (con Idempotency-Key): checkout de Mercado Pago
+ *   DELETE /api/v1/payments/premium/subscription        cancelar (sigue hasta el fin del período)
+ *   GET  /api/v1/payments/premium/users/{id}            si un usuario tiene Premium (insignia)
  */
 import { api } from './client';
 import { ApiError, NetworkError, TimeoutError } from './errors';
+import { getApiMock } from './mock';
 
 // ── Tipos ──
 
@@ -23,13 +30,21 @@ export interface PointPackage {
 
 export type PurchaseStatus = 'pending' | 'completed' | 'failed' | 'refunded';
 
-export interface PointPurchase {
-  id: string;
+/** Un pago con Mercado Pago (ADR-012 de Payments): se paga en `checkoutUrl` y se consulta con getPayment. */
+export interface Checkout {
+  paymentId: string;
   status: PurchaseStatus;
-  packageId: string;
-  points: number;
-  priceCents: number;
-  currency: string;
+  /** null si ese pago ya se cerró (un reintento con la misma Idempotency-Key). */
+  checkoutUrl: string | null;
+}
+
+export interface Payment {
+  id: string;
+  kind: 'points' | 'premium' | 'premium_renewal';
+  status: PurchaseStatus;
+  productId: string;
+  /** cc_rejected_..., not_charged, preapproval_cancelled... (solo si quedó `failed`). */
+  failureReason: string | null;
   createdAt: string;
   completedAt: string | null;
 }
@@ -75,8 +90,11 @@ export interface BoostBenefit {
   upcoming: boolean;
 }
 
-/** Beneficios que todavía no aplica ningún servicio: los emojis personalizados no tienen backend. */
-export const UPCOMING_BOOST_BENEFITS: ReadonlySet<string> = new Set(['emoji_slots_20']);
+/**
+ * Beneficios que todavía no aplica ningún servicio. Hoy ninguno: los 20 emojis del nivel 1 ya los aplica
+ * Server-Roles (emoji_slots). Si Payments suma un beneficio antes que su backend, va acá.
+ */
+export const UPCOMING_BOOST_BENEFITS: ReadonlySet<string> = new Set();
 
 export interface BoostLevelInfo {
   level: number;
@@ -104,6 +122,34 @@ export interface BoostResult {
   balance: number;
 }
 
+export type PremiumPlanId = 'monthly' | 'yearly';
+
+export interface PremiumPlan {
+  /** premium_monthly, premium_yearly. */
+  id: string;
+  plan: PremiumPlanId;
+  priceCents: number;
+  currency: string;
+  periodDays: number;
+}
+
+export interface PremiumSubscription {
+  id: string;
+  plan: PremiumPlanId;
+  /** canceled: no se renueva, pero vale hasta `currentPeriodEnd`. past_due: se rechazó la renovación. */
+  status: 'active' | 'past_due' | 'canceled' | 'expired';
+  currentPeriodStart: string;
+  /** Premium vale hasta acá (también si está cancelada). */
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: string | null;
+}
+
+export interface UserPremium {
+  premium: boolean;
+  premiumUntil: string | null;
+}
+
 // ── Respuestas del backend (snake_case) ──
 
 interface PackageRaw {
@@ -113,13 +159,18 @@ interface PackageRaw {
   currency: string;
 }
 
-interface PurchaseRaw {
-  id: string;
+interface CheckoutRaw {
+  payment_id: string;
   status: PurchaseStatus;
-  package_id: string;
-  points: number;
-  price_cents: number;
-  currency: string;
+  checkout_url: string | null;
+}
+
+interface PaymentRaw {
+  id: string;
+  kind: Payment['kind'];
+  status: PurchaseStatus;
+  product_id: string;
+  failure_reason: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -169,6 +220,34 @@ interface ServerStatusRaw {
   level: number;
 }
 
+interface PremiumPlanRaw {
+  id: string;
+  plan: PremiumPlanId;
+  price_cents: number;
+  currency: string;
+  period_days: number;
+}
+
+interface SubscriptionRaw {
+  id: string;
+  plan: PremiumPlanId;
+  status: PremiumSubscription['status'];
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  canceled_at: string | null;
+}
+
+const mapSubscription = (raw: SubscriptionRaw): PremiumSubscription => ({
+  id: raw.id,
+  plan: raw.plan,
+  status: raw.status,
+  currentPeriodStart: raw.current_period_start,
+  currentPeriodEnd: raw.current_period_end,
+  cancelAtPeriodEnd: raw.cancel_at_period_end,
+  canceledAt: raw.canceled_at,
+});
+
 const mapPackage = (raw: PackageRaw): PointPackage => ({
   id: raw.id,
   points: raw.points,
@@ -176,15 +255,10 @@ const mapPackage = (raw: PackageRaw): PointPackage => ({
   currency: raw.currency,
 });
 
-const mapPurchase = (raw: PurchaseRaw): PointPurchase => ({
-  id: raw.id,
+const mapCheckout = (raw: CheckoutRaw): Checkout => ({
+  paymentId: raw.payment_id,
   status: raw.status,
-  packageId: raw.package_id,
-  points: raw.points,
-  priceCents: raw.price_cents,
-  currency: raw.currency,
-  createdAt: raw.created_at,
-  completedAt: raw.completed_at,
+  checkoutUrl: raw.checkout_url,
 });
 
 const mapMovement = (raw: MovementRaw): PointMovement => ({
@@ -222,16 +296,24 @@ export async function getPointPackages(): Promise<PointPackage[]> {
   return data.packages.map(mapPackage);
 }
 
-export async function purchasePoints(
-  input: { packageId: string; cardNumber: string },
-  idempotencyKey: string
-): Promise<{ purchase: PointPurchase; balance: number }> {
-  const data = await api.post<{ purchase: PurchaseRaw; balance: number }>(
-    '/api/v1/points/purchases',
-    { package_id: input.packageId, card_number: input.cardNumber },
-    { idempotencyKey }
-  );
-  return { purchase: mapPurchase(data.purchase), balance: data.balance };
+/** Empieza la compra: los puntos se acreditan cuando Mercado Pago confirma el pago (ver getPayment). */
+export async function purchasePoints(input: { packageId: string }, idempotencyKey: string): Promise<Checkout> {
+  const raw = await api.post<CheckoutRaw>('/api/v1/points/purchases', { package_id: input.packageId }, { idempotencyKey });
+  return mapCheckout(raw);
+}
+
+/** Estado de un pago propio. Mientras está `pending`, Payments le pregunta a Mercado Pago antes de responder. */
+export async function getPayment(paymentId: string): Promise<Payment> {
+  const raw = await api.get<PaymentRaw>(`/api/v1/payments/${encodeURIComponent(paymentId)}`);
+  return {
+    id: raw.id,
+    kind: raw.kind,
+    status: raw.status,
+    productId: raw.product_id,
+    failureReason: raw.failure_reason,
+    createdAt: raw.created_at,
+    completedAt: raw.completed_at,
+  };
 }
 
 export async function getWallet(params: { limit?: number; before?: string | null } = {}): Promise<Wallet> {
@@ -283,6 +365,58 @@ export async function getMyBoosts(serverId?: string): Promise<Boost[]> {
   return data.boosts.map(mapBoost);
 }
 
+// ── Premium ──
+
+const PREMIUM = '/api/v1/payments/premium';
+
+export async function getPremiumPlans(): Promise<PremiumPlan[]> {
+  const data = await api.get<{ plans: PremiumPlanRaw[] }>(`${PREMIUM}/plans`);
+  return data.plans.map((raw) => ({
+    id: raw.id,
+    plan: raw.plan,
+    priceCents: raw.price_cents,
+    currency: raw.currency,
+    periodDays: raw.period_days,
+  }));
+}
+
+/** Mi suscripción vigente (cancelada incluida, mientras no venza), o null. */
+export async function getMySubscription(): Promise<PremiumSubscription | null> {
+  const data = await api.get<{ premium: boolean; subscription: SubscriptionRaw | null }>(`${PREMIUM}/subscription`);
+  return data.subscription ? mapSubscription(data.subscription) : null;
+}
+
+/**
+ * Empieza la suscripción: se autoriza en Mercado Pago con la cuenta de `payerEmail` (MP la rechaza si no es la
+ * misma) y Premium se activa cuando MP la confirma (ver getPayment).
+ */
+export async function subscribePremium(
+  input: { plan: PremiumPlanId; payerEmail: string },
+  idempotencyKey: string
+): Promise<Checkout> {
+  const raw = await api.post<CheckoutRaw>(
+    `${PREMIUM}/subscription`,
+    { plan: input.plan, payer_email: input.payerEmail },
+    { idempotencyKey }
+  );
+  return mapCheckout(raw);
+}
+
+/** Cancela la renovación: Premium sigue hasta el fin del período ya pago. */
+export async function cancelPremium(): Promise<PremiumSubscription> {
+  return mapSubscription(await api.delete<SubscriptionRaw>(`${PREMIUM}/subscription`));
+}
+
+/** Si un usuario tiene Premium, para la insignia de su perfil. */
+export async function getUserPremium(userId: string): Promise<UserPremium> {
+  const mock = getApiMock();
+  if (mock?.getUserPremium) return mock.getUserPremium(userId);
+  const data = await api.get<{ premium: boolean; premium_until: string | null }>(
+    `${PREMIUM}/users/${encodeURIComponent(userId)}`
+  );
+  return { premium: data.premium, premiumUntil: data.premium_until };
+}
+
 // ── Idempotencia y textos ──
 
 /** Clave nueva para un intento de compra o de boost (UUID). */
@@ -313,8 +447,38 @@ export function formatPoints(points: number): string {
 const DECLINE_REASONS: Record<string, string> = {
   card_declined: 'la tarjeta fue rechazada',
   insufficient_funds: 'la tarjeta no tiene fondos suficientes',
-  not_charged: 'no se llegó a cobrar',
+  cc_rejected_insufficient_amount: 'la tarjeta no tiene fondos suficientes',
+  not_charged: 'no se llegó a pagar a tiempo',
+  preapproval_cancelled: 'se canceló la suscripción en Mercado Pago',
 };
+
+const declineReason = (reason: unknown) => DECLINE_REASONS[String(reason)] ?? 'el pago fue rechazado';
+
+/**
+ * Lo que se muestra de un pago de Mercado Pago al volver del checkout, mientras se confirma y cuando se cierra.
+ * `tone: 'error'` si no se acreditó.
+ */
+export function checkoutResultMessage(payment: Payment): { tone: 'default' | 'error'; text: string } {
+  const premium = payment.kind !== 'points';
+  switch (payment.status) {
+    case 'pending':
+      return { tone: 'default', text: 'Esperando que Mercado Pago confirme el pago…' };
+    case 'completed':
+      return { tone: 'default', text: premium ? 'Premium activo.' : 'Se acreditaron los puntos.' };
+    case 'refunded':
+      return {
+        tone: 'error',
+        text: premium
+          ? 'No pudimos activar Premium, así que devolvimos el pago.'
+          : 'No pudimos acreditar los puntos, así que devolvimos el pago.',
+      };
+    default:
+      return {
+        tone: 'error',
+        text: `${premium ? 'No se activó Premium' : 'No se acreditaron puntos'}: ${declineReason(payment.failureReason)}.`,
+      };
+  }
+}
 
 /** Mensaje para mostrar si una compra no se acreditó (CA 2 de Comprar puntos). */
 /** 429 del gateway (límite por minuto): el pedido no llegó a Payments, así que no se cobró ni se gastó nada. */
@@ -324,8 +488,7 @@ export function purchaseErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'payment_declined': {
-        const reason = DECLINE_REASONS[String(err.extensions.reason)] ?? 'el pago fue rechazado';
-        return `No se acreditaron puntos: ${reason}.`;
+        return `No se acreditaron puntos: ${declineReason(err.extensions.reason)}.`;
       }
       case 'payment_pending':
         return 'No pudimos confirmar el pago. Si se cobró, los puntos se acreditan en unos minutos; si no, no se cobra nada.';
@@ -335,14 +498,49 @@ export function purchaseErrorMessage(err: unknown): string {
         return 'Esa compra todavía se está procesando.';
       case 'unknown_package':
         return 'Ese paquete ya no está a la venta.';
+      case 'payment_gateway_unavailable':
+        return 'No pudimos iniciar el pago en Mercado Pago. No se cobró nada; probá de nuevo en un rato.';
       case 'validation_error':
-        return 'Revisá el número de tarjeta.';
+        return 'Revisá los datos del pago.';
     }
   }
   if (err instanceof ApiError && err.status === 429) return TOO_MANY_REQUESTS;
   if (isOutcomeUnknown(err)) return 'No pudimos confirmar la compra. Probá de nuevo: no se cobra dos veces.';
   return 'No se pudo hacer la compra. Probá de nuevo.';
 }
+
+/** Mensaje para mostrar si no se pudo suscribir o cancelar Premium. */
+export function premiumErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'payment_declined': {
+        return `No se activó Premium: ${declineReason(err.extensions.reason)}.`;
+      }
+      case 'payment_pending':
+        return 'No pudimos confirmar el pago. Si se cobró, Premium se activa en unos minutos; si no, no se cobra nada.';
+      case 'purchase_refunded':
+        return 'No pudimos activar Premium, así que devolvimos el pago. Probá de nuevo en un rato.';
+      case 'purchase_in_progress':
+        return 'Tu suscripción todavía se está procesando.';
+      case 'already_premium':
+        return 'Ya tenés Premium.';
+      case 'not_premium':
+        return 'No tenés una suscripción Premium activa.';
+      case 'payment_gateway_unavailable':
+        return 'No pudimos iniciar el pago en Mercado Pago. No se cobró nada; probá de nuevo en un rato.';
+      case 'payer_email_required':
+      case 'validation_error':
+        return 'Revisá el mail de tu cuenta de Mercado Pago.';
+    }
+  }
+  if (err instanceof ApiError && err.status === 429) return TOO_MANY_REQUESTS;
+  if (isOutcomeUnknown(err)) return 'No pudimos confirmar la suscripción. Probá de nuevo: no se cobra dos veces.';
+  return 'No se pudo completar. Probá de nuevo.';
+}
+
+/** Código de Chat para una reacción con un emoji animado o de otro servidor sin Premium. */
+export const PREMIUM_REQUIRED_CODE = 'PREMIUM_REQUIRED';
+export const PREMIUM_REQUIRED_MESSAGE = 'Los emojis animados y los de otros servidores son un beneficio de Premium.';
 
 /** Mensaje para mostrar si no se pudo boostear o retirar (CA 2: incluye el saldo faltante). */
 export function boostErrorMessage(err: unknown): string {

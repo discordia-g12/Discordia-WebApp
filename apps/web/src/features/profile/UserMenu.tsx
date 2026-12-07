@@ -116,7 +116,7 @@ export function UserMenuContent({
 /**
  * Menú de la barra de usuario (rediseño): sube desde la barra, del ancho de la barra lateral. Presencia,
  * estado personalizado (se guarda en el perfil) y los atajos a editar perfil, ajustes, backoffice (solo staff) y cerrar sesión.
- * Reemplaza al mini perfil y al selector de estado anteriores, sin puntos ni premium (no se guardan).
+ * Reemplaza al mini perfil y al selector de estado anteriores, sin puntos ni premium (están en Ajustes → Factura).
  * Se cierra con Escape o tocando afuera.
  */
 export function UserMenu({ user, onClose, ...actions }: UserMenuProps) {

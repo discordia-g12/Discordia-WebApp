@@ -23,7 +23,7 @@ export type MessageSearchState = ReturnType<typeof useMessageSearch>;
 
 /**
  * Búsqueda de mensajes del servidor abierto: junta los miembros (para el filtro por autor), los usuarios
- * conocidos y los roles (para mostrar las menciones), y al elegir un resultado abre su canal.
+ * conocidos y los roles (para mostrar las menciones), y al elegir un resultado abre su canal y va a ese mensaje.
  */
 export function MessageSearchModal({ server, onClose }: { server: Server; onClose: () => void }) {
   const members = useServerMemberUsers();
@@ -38,6 +38,7 @@ export function MessageSearchModal({ server, onClose }: { server: Server; onClos
   const openMessage = (message: Message) => {
     const ui = useUIStore.getState();
     ui.setSelectedChannelId(message.channelId);
+    ui.setPendingJump({ channelId: message.channelId, messageId: message.id });
     ui.setAppView('chat');
     onClose();
   };

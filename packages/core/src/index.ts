@@ -20,6 +20,7 @@ export * from './api/channelLayout';
 export * from './api/servers';
 export * from './api/roles';
 export * from './api/moderation';
+export * from './api/reports';
 export * from './api/emojis';
 export * from './api/serverTransfer';
 export * from './api/messages';
@@ -31,6 +32,7 @@ export * from './api/push';
 export * from './notifications/display';
 export * from './notifications/preferences';
 export * from './api/attachments';
+export * from './api/fileSignature';
 export * from './api/readStates';
 export * from './api/voice';
 export * from './api/twoFactor';
@@ -67,7 +69,7 @@ export * from './admin/bannedWords';
 export * from './admin/serverEmojis';
 export * from './audit';
 
-// Búsqueda de mensajes de un servidor por texto y autor (ADR-04 de Chat-Engine)
+// Búsqueda de mensajes de un servidor por texto y autor (ADR-004 de Chat-Engine)
 export * from './search';
 
 // Backoffice de staff: estado de la plataforma (health checks agregados por el backend)
@@ -77,6 +79,7 @@ export * from './admin/platformMetrics';
 // Backoffice de staff: suspender y reactivar cuentas (Auth-User, ADR-002)
 export * from './admin/userSuspensions';
 export * from './admin/serverSuspensions';
+export * from './admin/caseFiles';
 export * from './api/serverMetrics';
 
 // Chat: fechas y agrupado de los mensajes; tiempo real sin React
@@ -85,6 +88,7 @@ export * from './chat/mentions';
 export * from './chat/emojis';
 export * from './chat/reactions';
 export * from './chat/customEmojis';
+export * from './chat/emojiSearch';
 export * from './chat/pins';
 export * from './chat/system';
 export * from './realtime/chatSocket';

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { useMySubscriptionQuery } from '@discordia/core';
 import { AnimatePresence } from 'motion/react';
 import { useUIStore } from './uiStore';
 import { useCurrentServer } from '../features/servers/useCurrentServer';
@@ -6,6 +7,7 @@ import { useCanInCurrentServer } from '../features/servers/useServerPermission';
 import { useUpdateServer } from '../features/servers/serverActions';
 import { useCurrentUser } from '../features/profile/currentUserStore';
 import { useSaveOwnProfile } from '../features/profile/profileActions';
+import { checkoutReturnId } from '../features/settings/user/checkoutReturn';
 
 // Las tres pantallas van en chunks aparte (no hacen falta para el primer pintado) y se precargan cuando el
 // navegador queda libre, así al abrirlas ya están. Cada una con su Suspense (con la key que mira
@@ -34,9 +36,16 @@ export function FullScreenViews() {
   const { currentServer } = useCurrentServer();
   const currentUser = useCurrentUser();
   const saveProfile = useSaveOwnProfile();
+  // La suscripción vigente (cancelada incluida, hasta que vence) es tener Premium
+  const premium = Boolean(useMySubscriptionQuery().data);
   const updateServer = useUpdateServer();
   const canInvite = useCanInCurrentServer()('CREATE_INSTANT_INVITE');
   const close = () => setAppView('chat');
+
+  // Volvió de Mercado Pago (?payment=): abre Ajustes, que muestra en FACTURA cómo terminó el pago
+  useEffect(() => {
+    if (checkoutReturnId()) setAppView('user-settings');
+  }, [setAppView]);
 
   useEffect(() => {
     if (typeof window.requestIdleCallback !== 'function') return void setTimeout(preload, 2000);
@@ -71,7 +80,7 @@ export function FullScreenViews() {
       )}
       {appView === 'own-profile' && (
         <Suspense key="own-profile" fallback={null}>
-          <OwnProfileScreen currentUser={currentUser} onBack={close} onSave={saveProfile} />
+          <OwnProfileScreen currentUser={currentUser} premium={premium} onBack={close} onSave={saveProfile} />
         </Suspense>
       )}
     </AnimatePresence>
