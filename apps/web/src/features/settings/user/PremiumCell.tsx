@@ -116,12 +116,12 @@ export function PremiumCell() {
           <UnderlineInput
             label="mail de tu cuenta de Mercado Pago"
             type="email"
-            autoComplete="email"
+            autoComplete="off"
             value={payerEmail}
             onChange={(e) => setPayerEmail(e.target.value)}
           />
           <p className={styles.note}>
-            / Se autoriza en Mercado Pago, que cobra en pesos cada período. Cuenta de prueba: no se cobra dinero real.
+            / Se autoriza en Mercado Pago, que cobra en pesos cada período. Cuenta de prueba: usá el mail del comprador de prueba de Mercado Pago (no el de Discordia); no se cobra dinero real.
           </p>
           <div className={styles.packAction}>
             <BlockButton type="submit" loading={subscribe.isPending} disabled={!selected || !payerEmail.includes('@')}>
