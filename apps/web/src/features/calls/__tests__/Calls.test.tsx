@@ -134,7 +134,7 @@ describe('llamadas privadas', () => {
 
       const notice = await screen.findByRole('region', { name: 'Llamada entrante de Martín Méndez' });
       expect(within(notice).getByText('te está llamando/')).toBeTruthy();
-      expect(document.title).toBe('llamada entrante/ Martín Méndez');
+      await waitFor(() => expect(document.title).toBe('llamada entrante/ Martín Méndez'));
       expect(await a11yViolations(notice)).toEqual([]);
 
       fireEvent.click(within(notice).getByRole('button', { name: 'Atender /' }));
@@ -144,7 +144,7 @@ describe('llamadas privadas', () => {
       expect(within(panel).getByRole('status').textContent).toMatch(/^en llamada\//);
       // Sale con su animación
       await waitFor(() => expect(screen.queryByRole('region', { name: /Llamada entrante/ })).toBeNull());
-      expect(document.title).toBe('Discordia Web');
+      await waitFor(() => expect(document.title).toBe('Discordia Web'));
 
       // El otro corta
       act(() => mock.simulateRemoteHangUp());
