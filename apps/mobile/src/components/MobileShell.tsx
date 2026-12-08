@@ -96,6 +96,11 @@ import {
   type CustomReactionEmoji,
   attachmentLimitFor,
   useMySubscriptionQuery,
+  transferErrorMessage,
+  usePendingServerTransferQuery,
+  useAcceptServerTransferMutation,
+  useRejectServerTransferMutation,
+  useCancelServerTransferMutation,
 } from '@discordia/core'
 
 /** Lo que se ve en Servidores: la lista de canales, o un canal abierto a pantalla completa. */
@@ -279,6 +284,44 @@ export default function MobileShell() {
 
   const server = servers.find(s => s.id === selectedServerId) ?? servers[0]
   activeServerIdRef.current = server?.id ?? null
+  const pendingTransferQuery = usePendingServerTransferQuery(server?.id ?? null)
+  const acceptTransferMutation = useAcceptServerTransferMutation(server?.id ?? '')
+  const rejectTransferMutation = useRejectServerTransferMutation(server?.id ?? '')
+  const cancelTransferMutation = useCancelServerTransferMutation(server?.id ?? '')
+  const pendingTransfer = pendingTransferQuery.data?.status === 'PENDING' ? pendingTransferQuery.data : null
+  const isTransferMutating =
+    acceptTransferMutation.isPending || rejectTransferMutation.isPending || cancelTransferMutation.isPending
+
+  const handleAcceptTransfer = async () => {
+    if (!pendingTransfer) return
+    try {
+      await acceptTransferMutation.mutateAsync(pendingTransfer.id)
+      await refreshServers()
+      showToast('Aceptaste la transferencia de propiedad. Ahora sos la dueña/el dueño del servidor.', 'success')
+    } catch (err) {
+      showToast(transferErrorMessage(err), 'error')
+    }
+  }
+
+  const handleRejectTransfer = async () => {
+    if (!pendingTransfer) return
+    try {
+      await rejectTransferMutation.mutateAsync(pendingTransfer.id)
+      showToast('Rechazaste la transferencia de propiedad.', 'info')
+    } catch (err) {
+      showToast(transferErrorMessage(err), 'error')
+    }
+  }
+
+  const handleCancelTransfer = async () => {
+    if (!pendingTransfer) return
+    try {
+      await cancelTransferMutation.mutateAsync(pendingTransfer.id)
+      showToast('Se canceló la solicitud de transferencia de propiedad.', 'info')
+    } catch (err) {
+      showToast(transferErrorMessage(err), 'error')
+    }
+  }
   const allChannels: Channel[] = server ? server.categories.flatMap(c => c.channels) : []
   const channel = allChannels.find(c => c.id === selectedChannelId) ?? null
 
@@ -1004,6 +1047,29 @@ export default function MobileShell() {
               items={serverMenuItems}
               badge={server.boostLevel >= 3 ? 'servidor boosteado' : undefined}
             />
+            {pendingTransfer && pendingTransfer.targetUserId === currentUserId && (
+              <View style={styles.transferBanner}>
+                <Text variant="bodySmall">/ Te ofrecieron la propiedad de este servidor.</Text>
+                <View style={styles.links}>
+                  <ActionLink onPress={() => void handleAcceptTransfer()} disabled={isTransferMutating}>
+                    aceptar
+                  </ActionLink>
+                  <ActionLink onPress={() => void handleRejectTransfer()} disabled={isTransferMutating}>
+                    rechazar
+                  </ActionLink>
+                </View>
+              </View>
+            )}
+            {pendingTransfer && server.ownerId === currentUserId && (
+              <View style={styles.transferBanner}>
+                <Text variant="bodySmall">/ Transferencia de propiedad pendiente.</Text>
+                <View style={styles.links}>
+                  <ActionLink onPress={() => void handleCancelTransfer()} disabled={isTransferMutating}>
+                    cancelar solicitud
+                  </ActionLink>
+                </View>
+              </View>
+            )}
             <ChannelList
               categories={server.categories}
               collapsed={collapsed}
@@ -1445,5 +1511,14 @@ const useStyles = makeStyles(t => ({
     paddingHorizontal: t.space[1],
     marginBottom: t.space[2],
     backgroundColor: t.colors.danger,
+  },
+  transferBanner: {
+    gap: t.space[2],
+    marginHorizontal: t.space[4],
+    marginBottom: t.space[3],
+    padding: t.space[3],
+    borderWidth: t.lines.hairline,
+    borderColor: t.colors.lineStrong,
+    backgroundColor: t.colors.background,
   },
 }))
