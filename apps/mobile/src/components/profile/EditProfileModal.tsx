@@ -95,15 +95,10 @@ export default function EditProfileModal({ visible, onClose }: EditProfileModalP
     <Modal visible={visible && !!userProfile} title="Editar perfil" onClose={handleClose}>
       {userProfile && (
         <ModalForm>
-          {/* Vista previa: la franja del banner y el avatar cuadrado encima */}
+          {/* Vista previa: avatar cuadrado con el nombre */}
           <View>
-            <View style={styles.banner}>
-              <Text variant="meta" tone="muted">
-                / banner: próximamente
-              </Text>
-            </View>
             <View style={styles.identity}>
-              <View style={styles.avatar}>
+              <View>
                 <SquareAvatar user={{ username: userProfile.username, displayName: name, avatar: newAvatar?.uri ?? userProfile.avatar_url }} size={64} />
               </View>
               <View style={styles.identityText}>
@@ -149,14 +144,6 @@ export default function EditProfileModal({ visible, onClose }: EditProfileModalP
 }
 
 const useStyles = makeStyles(t => ({
-  banner: {
-    height: 72,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-    padding: t.space[2],
-    backgroundColor: t.colors.line,
-  },
-  identity: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3], marginTop: -t.space[6], marginBottom: t.space[3], paddingLeft: t.space[3] },
-  avatar: { borderWidth: 3, borderColor: t.colors.background },
+  identity: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3], marginBottom: t.space[3] },
   identityText: { flex: 1, paddingBottom: t.space[1] },
 }))
