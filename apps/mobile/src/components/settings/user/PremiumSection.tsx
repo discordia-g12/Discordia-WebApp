@@ -52,7 +52,10 @@ export function PremiumSection() {
   const [plan, setPlan] = useState<PremiumPlanId>('monthly')
   const [payerEmail, setPayerEmail] = useState('')
   const [paymentId, setPaymentId] = useState<string | null>(null)
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null)
   const payment = usePaymentStatus(paymentId).data
+  // Volvió de MP sin autorizar: el botón reabre esa suscripción en vez de crear otra (MP cobraría las dos)
+  const awaiting = !!checkoutUrl && (payment?.status ?? 'pending') === 'pending'
   const [confirming, setConfirming] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'default' | 'error'; text: string } | null>(null)
   const result = feedback ?? (payment ? checkoutResultMessage(payment) : null)
@@ -62,12 +65,17 @@ export function PremiumSection() {
 
   const pay = () => {
     setFeedback(null)
+    if (awaiting && checkoutUrl) {
+      void Linking.openURL(checkoutUrl)
+      return
+    }
     subscribe.mutate(
       { plan, payerEmail: payerEmail.trim() },
       {
-        onSuccess: ({ paymentId: id, checkoutUrl }) => {
+        onSuccess: ({ paymentId: id, checkoutUrl: url }) => {
           setPaymentId(id)
-          if (checkoutUrl) void Linking.openURL(checkoutUrl)
+          setCheckoutUrl(url)
+          if (url) void Linking.openURL(url)
         },
         onError: err => setFeedback({ tone: 'error', text: premiumErrorMessage(err) }),
       }
@@ -139,8 +147,12 @@ export function PremiumSection() {
           <Text variant="meta" tone="muted">
             / Se autoriza en Mercado Pago, que cobra en pesos cada período. Cuenta de prueba: usá el mail del comprador de prueba de Mercado Pago (no el de Discordia); no se cobra dinero real.
           </Text>
-          <BlockButton onPress={pay} loading={subscribe.isPending} disabled={!selected || !payerEmail.includes('@')}>
-            {selected ? `Suscribirme · ${formatPrice(selected.priceCents, selected.currency)} ${PERIOD_LABEL[plan]}` : 'Suscribirme'}
+          <BlockButton onPress={pay} loading={subscribe.isPending} disabled={!awaiting && (!selected || !payerEmail.includes('@'))}>
+            {awaiting
+              ? 'Continuar en Mercado Pago'
+              : selected
+                ? `Suscribirme · ${formatPrice(selected.priceCents, selected.currency)} ${PERIOD_LABEL[plan]}`
+                : 'Suscribirme'}
           </BlockButton>
         </View>
       )}
