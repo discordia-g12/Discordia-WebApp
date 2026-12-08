@@ -95,6 +95,7 @@ type PendingConfirm = {
  */
 export function ServerSettingsScreen({ visible, initialSection = 'overview', server, currentUserId, onClose, onInvite, onDeleteServer, onLeaveServer, onOpenProfile }: ServerSettingsScreenProps) {
   const styles = useStyles()
+  const { refreshServers } = useData()
   const [section, setSection] = useState<Section>('overview')
   const [pending, setPending] = useState<PendingConfirm | null>(null)
   useEffect(() => {
@@ -166,7 +167,17 @@ export function ServerSettingsScreen({ visible, initialSection = 'overview', ser
 
       {section === 'roles' && <RolesSection roles={roles} serverId={serverId} channels={channels} onConfirm={(copy, action) => setPending({ ...copy, action })} />}
 
-      {section === 'members' && <MembersSection members={members} ownerId={server.ownerId} currentUserId={currentUserId} actions={memberActions} onOpenProfile={onOpenProfile} />}
+      {section === 'members' && (
+        <MembersSection
+          members={members}
+          ownerId={server.ownerId}
+          currentUserId={currentUserId}
+          actions={memberActions}
+          onConfirm={(copy, action) => setPending({ ...copy, action })}
+          onOwnershipAccepted={refreshServers}
+          onOpenProfile={onOpenProfile}
+        />
+      )}
 
       {section === 'bans' && <BansSection bans={bans} />}
 

@@ -20,19 +20,69 @@ interface MembersSectionProps {
   currentUserId: string
   /** Lo que el usuario puede hacer con los miembros: lo demás no se ofrece. */
   actions: MemberActions
+  /** Pide confirmación antes de transferir la propiedad (modal de la pantalla). */
+  onConfirm?: (copy: { title: string; message: string; confirmLabel: string; tone: 'default' | 'danger' }, action: () => Promise<void>) => void
+  /** Tras aceptar una transferencia: refresca los servidores locales para reflejar el nuevo dueño. */
+  onOwnershipAccepted?: () => Promise<void> | void
   /** Tocar a un miembro: abre su perfil público. */
   onOpenProfile?: (userId: string) => void
 }
 
 /**
  * MIEMBROS: búsqueda en lo cargado y cada miembro con sus roles (× para quitar, _rol + para asignar) y
- * _silenciar, _expulsar y _banear, cada uno con su panel (motivo opcional; silenciar, con la duración).
+ * _silenciar, _expulsar, _banear y _transferir (solo el dueño), cada uno con su confirmación.
  */
-export function MembersSection({ members: m, ownerId, currentUserId, actions, onOpenProfile }: MembersSectionProps) {
+export function MembersSection({ members: m, ownerId, currentUserId, actions, onConfirm, onOwnershipAccepted, onOpenProfile }: MembersSectionProps) {
   const styles = useStyles()
+  const isOwnerViewing = ownerId === currentUserId
+  const pendingTransfer = m.pendingTransfer?.status === 'PENDING' ? m.pendingTransfer : null
+  const handleAccept = async (transferId: string) => {
+    await m.handleAcceptTransfer(transferId)
+    await onOwnershipAccepted?.()
+  }
+  const requestTransfer = (member: ServerMember) => {
+    const name = m.displayName(member)
+    const run = () => m.handleTransferOwnership(member)
+    if (onConfirm) {
+      onConfirm(
+        {
+          title: '¿Transferir el servidor?',
+          message: `El servidor pasa a ser de @${name} y perdés el control total sobre él.`,
+          confirmLabel: 'Transferir',
+          tone: 'danger',
+        },
+        run,
+      )
+    } else {
+      void run()
+    }
+  }
   return (
     <SettingsCell title={`Miembros${m.total ? ` (${m.total})` : ''}`}>
       <UnderlineInput label="buscar" value={m.search} onChangeText={m.setSearch} placeholder="nombre o apodo" autoCapitalize="none" />
+      {isOwnerViewing && pendingTransfer && (
+        <View style={styles.panel}>
+          <Text variant="bodySmall">/ Solicitud de transferencia de propiedad pendiente.</Text>
+          <View style={styles.links}>
+            <ActionLink onPress={() => void m.handleCancelTransfer(pendingTransfer.id)} disabled={m.isMutating}>
+              cancelar solicitud
+            </ActionLink>
+          </View>
+        </View>
+      )}
+      {!isOwnerViewing && pendingTransfer && pendingTransfer.targetUserId === currentUserId && (
+        <View style={styles.panel}>
+          <Text variant="bodySmall">/ Te ofrecieron la propiedad de este servidor.</Text>
+          <View style={styles.links}>
+            <ActionLink onPress={() => void handleAccept(pendingTransfer.id)} disabled={m.isMutating}>
+              aceptar
+            </ActionLink>
+            <ActionLink onPress={() => void m.handleRejectTransfer(pendingTransfer.id)} disabled={m.isMutating}>
+              rechazar
+            </ActionLink>
+          </View>
+        </View>
+      )}
       {m.error && <Feedback tone="error">{m.error}</Feedback>}
       {m.notice && <Feedback>{m.notice}</Feedback>}
       {m.membersQuery.isLoading ? (
@@ -52,7 +102,9 @@ export function MembersSection({ members: m, ownerId, currentUserId, actions, on
             member={member}
             isOwner={member.userId === ownerId}
             isMe={member.userId === currentUserId}
+            isOwnerViewing={isOwnerViewing}
             actions={actions}
+            onTransfer={requestTransfer}
             onOpenProfile={onOpenProfile}
           />
         ))
@@ -71,14 +123,18 @@ function MemberRow({
   member,
   isOwner,
   isMe,
+  isOwnerViewing,
   actions,
+  onTransfer,
   onOpenProfile,
 }: {
   m: ServerMembersAdminState
   member: ServerMember
   isOwner: boolean
   isMe: boolean
+  isOwnerViewing: boolean
   actions: MemberActions
+  onTransfer: (member: ServerMember) => void
   onOpenProfile?: (userId: string) => void
 }) {
   const styles = useStyles()
@@ -152,6 +208,11 @@ function MemberRow({
             {actions.ban && (
               <ActionLink onPress={() => m.openBanPanel(member)} disabled={m.isMutating}>
                 banear
+              </ActionLink>
+            )}
+            {isOwnerViewing && (
+              <ActionLink onPress={() => onTransfer(member)} disabled={m.isMutating}>
+                transferir
               </ActionLink>
             )}
           </>
