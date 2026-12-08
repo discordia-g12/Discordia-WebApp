@@ -18,6 +18,7 @@ import {
   type CustomReactionEmoji,
 } from '@discordia/core'
 import { makeStyles } from '../../theme'
+import AttachmentImage from './AttachmentImage'
 import MessageText from './MessageText'
 import ReplyQuote from './ReplyQuote'
 import SwipeToReply from './SwipeToReply'
@@ -242,22 +243,7 @@ function MessageItem({
             att.contentType?.startsWith('image/') ||
             /\.(jpe?g|png|webp|gif)$/i.test(att.name || att.url);
           if (isImage && att.url) {
-            return (
-              <Pressable
-                key={att.id}
-                onPress={() => Linking.openURL(att.url)}
-                style={styles.imageWrapper}
-                accessibilityRole="button"
-                accessibilityLabel={`Ver imagen ${att.name}`}
-              >
-                <Image
-                  source={remoteImage(att.url)}
-                  style={styles.attachmentImage}
-                  resizeMode="cover"
-                  accessibilityLabel={att.name}
-                />
-              </Pressable>
-            );
+            return <AttachmentImage key={att.id} url={att.url} name={att.name} />;
           }
           return (
             <Pressable
@@ -391,17 +377,6 @@ const useStyles = makeStyles(t => ({
   meta: { flexDirection: 'row', alignItems: 'baseline', gap: t.space[2] },
   author: { flexShrink: 1 },
   deleted: { fontStyle: 'italic' },
-  imageWrapper: {
-    marginTop: t.space[2],
-    borderWidth: t.lines.hairline,
-    borderColor: t.colors.line,
-    maxWidth: 260,
-    maxHeight: 260,
-  },
-  attachmentImage: {
-    width: 260,
-    height: 180,
-  },
   fileCard: {
     marginTop: t.space[2],
     padding: t.space[2],
